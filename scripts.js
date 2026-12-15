@@ -104,6 +104,16 @@
             }
         ];
 
+        // Grid and carousel tiles load a small WebP copy of each local photo
+        // from images/thumbs/<folder>/<original file name>.webp (same relative
+        // path, .webp appended). The full-resolution original is reserved for
+        // the full-screen viewer, where zooming needs the detail.
+        function thumbFor(src) {
+            if (!src || /^https?:/i.test(src) || src.indexOf('images/thumbs/') === 0) return src;
+            if (src.indexOf('images/') !== 0) return src;
+            return 'images/thumbs/' + src.slice(7) + '.webp';
+        }
+
         // Scroll to section function
         function scrollToSection(sectionId) {
             const section = document.getElementById(sectionId);
@@ -121,7 +131,8 @@
         // Initialize particles for philosophy section
         function initParticles() {
             const particlesContainer = document.getElementById('particles');
-            const particleCount = 15;
+            // Phones get fewer floating dots so the looping animation stays light
+            const particleCount = window.matchMedia('(max-width: 768px)').matches ? 7 : 15;
             
             for (let i = 0; i < particleCount; i++) {
                 const particle = document.createElement('div');
@@ -171,7 +182,7 @@
                 <div class="card">
                     <div class="card-number">${String(data.id).padStart(2, '0')}</div>
                     <div class="card-image">
-                        <img src="${data.image}" alt="${data.title}" decoding="async">
+                        <img data-src="${thumbFor(data.image)}" data-orig="${data.image}" alt="${data.title}" decoding="async" draggable="false">
                     </div>
                     <h3 class="card-title">${data.title}</h3>
                     <button class="card-cta" onclick="scrollToSection('classes')">Explore</button>
@@ -191,6 +202,22 @@
             });
             
             return item;
+        }
+
+        // Only the slides near the front of the ring fetch their photograph;
+        // the rest stay empty until the carousel carries them closer. Keeps the
+        // initial mobile download to a few small thumbnails instead of every
+        // full-size featured photo at once.
+        function loadCarouselImage(item) {
+            const img = item.querySelector('img');
+            if (!img || !img.dataset.src) return;
+            const src = img.dataset.src;
+            delete img.dataset.src;
+            img.addEventListener('error', function () {
+                const orig = img.dataset.orig;
+                if (orig && img.getAttribute('src') !== orig) img.src = orig;
+            }, { once: true });
+            img.src = src;
         }
 
         function initCarousel() {
@@ -217,6 +244,7 @@
             const totalItems = items.length;
             const isMobile = window.innerWidth <= 768;
             const isTablet = window.innerWidth <= 1024;
+            const isCompact = window.innerWidth <= 380;
             
             items.forEach((item, index) => {
                 // Calculate relative position
@@ -231,6 +259,10 @@
                 
                 const absOffset = Math.abs(offset);
                 const sign = offset < 0 ? -1 : 1;
+
+                // Photographs already on screen (or one step behind) load now;
+                // the far side of the ring stays deferred until it rotates in.
+                if (absOffset <= 3) loadCarouselImage(item);
                 
                 // Reset transform
                 item.style.transform = '';
@@ -242,7 +274,6 @@
                 let spacing1 = 400;
                 let spacing2 = 600;
                 let spacing3 = 750;
-                const isCompact = window.innerWidth <= 380;
 
                 if (isCompact) {
                     spacing1 = 240;   // small phones: tighter ring
@@ -355,14 +386,18 @@
 
         // Warm the browser cache for the photographs the user is most likely
         // to need next, so future steps render instantly without flashes.
+        const preloadedSources = new Set();
         function preloadNeighbours() {
             const count = portfolioData.length;
             [-1, 1].forEach(offset => {
                 const item = portfolioData[(currentIndex + offset + count) % count];
                 if (item) {
+                    const src = thumbFor(item.image);
+                    if (preloadedSources.has(src)) return;
+                    preloadedSources.add(src);
                     const img = new Image();
                     img.decoding = 'async';
-                    img.src = item.image;
+                    img.src = src;
                 }
             });
         }
@@ -473,13 +508,33 @@
         initCarousel();
         initParticles();
 
+        // Pause the decorative loops inside the About/Credits section while it
+        // is off screen (particles, prism sweep, animated headline gradient).
+        (function initAboutAnimationPause() {
+            const aboutSection = document.getElementById('about');
+            if (!aboutSection || !('IntersectionObserver' in window)) return;
+            const aboutObserver = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    aboutSection.classList.toggle('anim-paused', !entry.isIntersecting);
+                });
+            }, { rootMargin: '80px 0px' });
+            aboutObserver.observe(aboutSection);
+        })();
+
         // Continuous auto-rotation of the featured carousel (infinite loop).
         // The interval is always cleared before being replaced, so only ONE
         // automatic timer can ever be active.
         const AUTO_ROTATE_MS = 3500; // automatic advance roughly every 3.5s
 
+        // The carousel only rotates while it is actually on screen and the
+        // viewer is closed, so no timer keeps working behind the visitor's back.
+        let autoRotateTimer = null;
+        let carouselInView = true;
+
         function startAutoRotate() {
             if (autoRotateTimer !== null) clearInterval(autoRotateTimer);
+            autoRotateTimer = null;
+            if (!carouselInView || document.hidden || document.body.classList.contains('viewer-open')) return;
             autoRotateTimer = setInterval(() => nextSlide(false), AUTO_ROTATE_MS);
         }
 
@@ -490,8 +545,26 @@
             }
         }
 
-        let autoRotateTimer = null;
         startAutoRotate();
+
+        // Stop the rotation the moment the hero scrolls out of view and restart
+        // it when the visitor returns (only one timer ever exists).
+        if ('IntersectionObserver' in window) {
+            const heroSection = document.querySelector('.hero');
+            if (heroSection) {
+                const heroObserver = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        carouselInView = entry.isIntersecting;
+                        if (carouselInView) {
+                            startAutoRotate();
+                        } else {
+                            stopAutoRotate();
+                        }
+                    });
+                }, { threshold: 0.02 });
+                heroObserver.observe(heroSection);
+            }
+        }
 
         // Proper cleanup: the timer never outlives the page session
         window.addEventListener('pagehide', stopAutoRotate);
@@ -662,10 +735,17 @@
             items.forEach((item, index) => {
                 const figure = document.createElement('figure');
                 figure.className = 'gallery-item';
+                const thumb = thumbFor(item.src);
                 figure.innerHTML = `
-                    <img src="${item.src}" alt="${item.subject} activity" loading="lazy" decoding="async">
+                    <img src="${thumb}" alt="${item.subject} activity" loading="lazy" decoding="async">
                     <figcaption>${item.subject}</figcaption>
                 `;
+                // If a thumbnail is ever missing (e.g. a newly uploaded photo),
+                // fall back to the full-resolution original automatically.
+                if (thumb !== item.src) {
+                    const thumbImg = figure.querySelector('img');
+                    thumbImg.addEventListener('error', () => { thumbImg.src = item.src; }, { once: true });
+                }
                 // Click to expand in the image viewer
                 figure.addEventListener('click', () => openImageViewer(items, index));
                 galleryGrid.appendChild(figure);
@@ -765,13 +845,7 @@
 
         // Header scroll effect
         const header = document.getElementById('header');
-        window.addEventListener('scroll', () => {
-            if (window.scrollY > 100) {
-                header.classList.add('scrolled');
-            } else {
-                header.classList.remove('scrolled');
-            }
-        }, { passive: true });
+        let headerIsScrolled = false;
 
         // Smooth scrolling and active navigation
         const sections = document.querySelectorAll('section[id]');
@@ -828,25 +902,59 @@
             });
         }
 
-        window.addEventListener('scroll', updateActiveNav, { passive: true });
-
-        // Loading screen
-        window.addEventListener('load', () => {
-            setTimeout(() => {
-                const loader = document.getElementById('loader');
+        // Loading screen: dismisses shortly after load, with a hard cap so a
+        // slow photograph can never leave a phone visitor staring at the loader.
+        (function initLoader() {
+            const loader = document.getElementById('loader');
+            if (!loader) return;
+            let hidden = false;
+            const hideLoader = () => {
+                if (hidden) return;
+                hidden = true;
                 loader.classList.add('hidden');
-            }, 1500);
-        });
-
-        // Add parallax effect to the hero carousel (scoped so it cannot
-        // overlap the sections that follow the hero)
-        window.addEventListener('scroll', () => {
-            const scrolled = window.pageYOffset;
-            const parallax = document.querySelector('.hero .carousel-container');
-            if (parallax) {
-                parallax.style.transform = `translateY(${scrolled * 0.5}px)`;
+            };
+            if (document.readyState === 'complete') {
+                setTimeout(hideLoader, 1500);
+            } else {
+                window.addEventListener('load', () => setTimeout(hideLoader, 1500), { once: true });
             }
+            setTimeout(hideLoader, 3500);
+        })();
+
+        // Hero parallax: a desktop flourish only. On phones it repaints the
+        // 3D carousel on every scrolled frame, so narrow / touch screens keep
+        // the carousel still.
+        const parallaxEl = document.querySelector('.hero .carousel-container');
+        const parallaxOffQuery = window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)');
+
+        function applyHeroParallax() {
+            if (!parallaxEl) return;
+            if (parallaxOffQuery.matches) {
+                if (parallaxEl.style.transform) parallaxEl.style.transform = '';
+                return;
+            }
+            const scrolled = window.pageYOffset || 0;
+            parallaxEl.style.transform = `translateY(${scrolled * 0.5}px)`;
+        }
+
+        // One rAF-throttled scroll handler drives the header state, the active
+        // nav link and the parallax - at most one layout read per frame.
+        let scrollTicking = false;
+        window.addEventListener('scroll', () => {
+            if (scrollTicking) return;
+            scrollTicking = true;
+            requestAnimationFrame(() => {
+                scrollTicking = false;
+                const isScrolled = (window.scrollY || 0) > 100;
+                if (isScrolled !== headerIsScrolled) {
+                    headerIsScrolled = isScrolled;
+                    header.classList.toggle('scrolled', isScrolled);
+                }
+                updateActiveNav();
+                applyHeroParallax();
+            });
         }, { passive: true });
+        applyHeroParallax();
 
         /* ========== Premium Theme System (Dark default / Light) ========== */
 
@@ -1050,33 +1158,323 @@
             viewerState.prevBtn.addEventListener('click', () => stepImageViewer(-1));
             viewerState.nextBtn.addEventListener('click', () => stepImageViewer(1));
 
-            // Horizontal swipes navigate the gallery; vertical swipes are left alone
-            let swipeStartX = 0;
-            let swipeStartY = 0;
-            let swipeTracking = false;
+            // ---- Touch & mouse zoom / pan / swipe ---------------------------------
+            // One finger at fit-to-screen = swipe to the next/previous photo.
+            // Pinch with two fingers = zoom (1x - 5x) around the fingers.
+            // One finger while zoomed = pan the photograph inside the stage.
+            // Double-tap (touch) / double-click (mouse) = toggle zoom in / reset.
+            // Vertical drags never scroll the page behind the open viewer.
+            const stage = viewerState.stage;
+            const imgEl = viewerState.img;
+            const MAX_ZOOM = 5;
+            const DOUBLE_TAP_ZOOM = 2.5;
+            const DOUBLE_TAP_MS = 340;
+            const DOUBLE_TAP_DIST = 40;
 
-            viewerState.stage.addEventListener('touchstart', (e) => {
+            const zoom = {
+                scale: 1, x: 0, y: 0,
+                mode: null,               // 'pinch' | 'pan' | 'swipe' | null
+                startX: 0, startY: 0, startOX: 0, startOY: 0,
+                pinchDist: 1, pinchScale: 1, pinchMX: 0, pinchMY: 0, pinchOX: 0, pinchOY: 0,
+                touchStartTime: 0,
+                lastTapTime: 0, lastTapX: 0, lastTapY: 0,
+                lastTouchAt: 0,
+                mouse: null
+            };
+
+            // Centre and usable area of the stage (inside its padding); the
+            // photograph is flex-centred here and scaled from its own centre.
+            function stageContentCentre() {
+                const box = stage.getBoundingClientRect();
+                const cs = getComputedStyle(stage);
+                const pl = parseFloat(cs.paddingLeft) || 0;
+                const pr = parseFloat(cs.paddingRight) || 0;
+                const pt = parseFloat(cs.paddingTop) || 0;
+                const pb = parseFloat(cs.paddingBottom) || 0;
+                const availW = stage.clientWidth - pl - pr;
+                const availH = stage.clientHeight - pt - pb;
+                return {
+                    x: box.left + pl + availW / 2,
+                    y: box.top + pt + availH / 2,
+                    availW: availW,
+                    availH: availH
+                };
+            }
+
+            function applyZoomTransform(animate) {
+                imgEl.style.transition = animate ? '' : 'none';
+                imgEl.style.transform = 'translate3d(' + zoom.x.toFixed(2) + 'px, ' + zoom.y.toFixed(2) + 'px, 0) scale(' + zoom.scale.toFixed(4) + ')';
+            }
+
+            // Keep the photograph inside the stage: when a scaled side is
+            // smaller than the stage it stays centred, otherwise it can pan
+            // exactly to its own edge and no further.
+            function clampZoomPan() {
+                const nw = imgEl.naturalWidth;
+                const nh = imgEl.naturalHeight;
+                if (!nw || !nh) { zoom.x = 0; zoom.y = 0; return; }
+                const c = stageContentCentre();
+                const fit = Math.min(c.availW / nw, c.availH / nh);
+                const maxX = Math.max(0, (nw * fit * zoom.scale - c.availW) / 2);
+                const maxY = Math.max(0, (nh * fit * zoom.scale - c.availH) / 2);
+                zoom.x = Math.min(maxX, Math.max(-maxX, zoom.x));
+                zoom.y = Math.min(maxY, Math.max(-maxY, zoom.y));
+            }
+
+            function resetZoom(animate) {
+                zoom.scale = 1; zoom.x = 0; zoom.y = 0; zoom.mode = null;
+                zoom.lastTapTime = 0;
+                if (animate) {
+                    imgEl.style.transition = '';
+                    imgEl.style.transform = '';
+                } else {
+                    imgEl.style.transition = 'none';
+                    imgEl.style.transform = '';
+                    requestAnimationFrame(() => { if (!zoom.mode) imgEl.style.transition = ''; });
+                }
+            }
+
+            // Called whenever the displayed photograph changes: a new image
+            // always opens fit-to-screen and centred.
+            viewerState.resetZoom = function () {
+                zoom.scale = 1; zoom.x = 0; zoom.y = 0; zoom.mode = null; zoom.mouse = null;
+                zoom.lastTapTime = 0;
+                imgEl.style.transition = '';
+                imgEl.style.transform = '';
+            };
+
+            function zoomAt(clientX, clientY, targetScale) {
+                const c = stageContentCentre();
+                const mx = clientX - c.x;
+                const my = clientY - c.y;
+                // Keep the tapped point under the finger while scaling 1x -> target
+                zoom.x = mx * (1 - targetScale);
+                zoom.y = my * (1 - targetScale);
+                zoom.scale = targetScale;
+                clampZoomPan();
+                applyZoomTransform(true);
+            }
+
+            function toggleZoomAt(clientX, clientY) {
+                if (zoom.scale > 1.05) {
+                    resetZoom(true);
+                } else {
+                    zoomAt(clientX, clientY, DOUBLE_TAP_ZOOM);
+                }
+            }
+
+            stage.addEventListener('touchstart', (e) => {
+                if (!viewerState.open) return;
+                zoom.lastTouchAt = Date.now();
+
+                if (e.touches.length >= 2) {
+                    // Two fingers: pinch-zoom, never a swipe
+                    if (e.cancelable) e.preventDefault();
+                    zoom.mode = 'pinch';
+                    zoom.lastTapTime = 0;
+                    const t1 = e.touches[0];
+                    const t2 = e.touches[1];
+                    zoom.pinchDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+                    zoom.pinchScale = zoom.scale;
+                    zoom.pinchOX = zoom.x;
+                    zoom.pinchOY = zoom.y;
+                    const c = stageContentCentre();
+                    zoom.pinchMX = (t1.clientX + t2.clientX) / 2 - c.x;
+                    zoom.pinchMY = (t1.clientY + t2.clientY) / 2 - c.y;
+                    imgEl.style.transition = 'none';
+                    return;
+                }
+
                 if (e.touches.length !== 1) return;
-                swipeStartX = e.touches[0].clientX;
-                swipeStartY = e.touches[0].clientY;
-                swipeTracking = true;
-            }, { passive: true });
+                const t = e.touches[0];
+                zoom.touchStartTime = Date.now();
+                if (zoom.scale > 1.001) {
+                    // Zoomed in: one finger pans the photograph instead of
+                    // changing to another image (a quick tap still counts
+                    // toward double-tap-to-reset).
+                    zoom.mode = 'pan';
+                    zoom.startX = t.clientX;
+                    zoom.startY = t.clientY;
+                    zoom.startOX = zoom.x;
+                    zoom.startOY = zoom.y;
+                    imgEl.style.transition = 'none';
+                } else {
+                    zoom.mode = 'swipe';
+                    zoom.startX = t.clientX;
+                    zoom.startY = t.clientY;
+                }
+            }, { passive: false });
 
-            viewerState.stage.addEventListener('touchend', (e) => {
-                if (!swipeTracking) return;
-                swipeTracking = false;
-                const touch = e.changedTouches[0];
+            stage.addEventListener('touchmove', (e) => {
+                if (zoom.mode === 'pinch' && e.touches.length >= 2) {
+                    if (e.cancelable) e.preventDefault();
+                    const t1 = e.touches[0];
+                    const t2 = e.touches[1];
+                    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+                    const nextScale = Math.min(MAX_ZOOM, Math.max(1, zoom.pinchScale * (dist / zoom.pinchDist)));
+                    const ratio = nextScale / zoom.pinchScale;
+                    const c = stageContentCentre();
+                    const mx = (t1.clientX + t2.clientX) / 2 - c.x;
+                    const my = (t1.clientY + t2.clientY) / 2 - c.y;
+                    // The point of the photograph under the fingers follows
+                    // the fingers' midpoint while they spread or pinch in.
+                    zoom.scale = nextScale;
+                    zoom.x = mx - ratio * (zoom.pinchMX - zoom.pinchOX);
+                    zoom.y = my - ratio * (zoom.pinchMY - zoom.pinchOY);
+                    clampZoomPan();
+                    applyZoomTransform(false);
+                    return;
+                }
+                if (zoom.mode === 'pan' && e.touches.length === 1) {
+                    if (e.cancelable) e.preventDefault();
+                    const t = e.touches[0];
+                    zoom.x = zoom.startOX + (t.clientX - zoom.startX);
+                    zoom.y = zoom.startOY + (t.clientY - zoom.startY);
+                    clampZoomPan();
+                    applyZoomTransform(false);
+                }
+            }, { passive: false });
+
+            // A completed quick tap. The first tap only arms the double-tap
+            // timer; the second one within range toggles zoom (in or out).
+            function handleViewerTap(x, y, now, e) {
+                const sinceLast = now - zoom.lastTapTime;
+                const nearLast = Math.hypot(x - zoom.lastTapX, y - zoom.lastTapY) < DOUBLE_TAP_DIST;
+                if (zoom.lastTapTime > 0 && sinceLast < DOUBLE_TAP_MS && nearLast) {
+                    zoom.lastTapTime = 0;
+                    if (e && e.cancelable) e.preventDefault();
+                    toggleZoomAt(x, y);
+                    return true;
+                }
+                zoom.lastTapTime = now;
+                zoom.lastTapX = x;
+                zoom.lastTapY = y;
+                return false;
+            }
+
+            function endViewerTouch(e) {
+                if (zoom.mode === 'pinch') {
+                    if (e.touches && e.touches.length >= 1) {
+                        // One finger lifted: keep panning with the remaining one
+                        const t = e.touches[0];
+                        zoom.mode = 'pan';
+                        zoom.startX = t.clientX;
+                        zoom.startY = t.clientY;
+                        zoom.startOX = zoom.x;
+                        zoom.startOY = zoom.y;
+                        zoom.touchStartTime = Date.now();
+                        return;
+                    }
+                    zoom.mode = null;
+                    if (zoom.scale <= 1.02) {
+                        resetZoom(true);
+                    } else {
+                        clampZoomPan();
+                        applyZoomTransform(true);
+                    }
+                    return;
+                }
+
+                if (zoom.mode === 'pan') {
+                    if (e.touches && e.touches.length > 0) return;
+                    zoom.mode = null;
+                    const panTouch = e.changedTouches && e.changedTouches[0];
+                    const panNow = Date.now();
+                    if (panTouch) {
+                        const pdx = panTouch.clientX - zoom.startX;
+                        const pdy = panTouch.clientY - zoom.startY;
+                        const pMoved = Math.hypot(pdx, pdy);
+                        if (pMoved < 12 && (panNow - zoom.touchStartTime) < 300) {
+                            if (handleViewerTap(panTouch.clientX, panTouch.clientY, panNow, e)) return;
+                        } else {
+                            zoom.lastTapTime = 0;
+                        }
+                    }
+                    if (zoom.scale <= 1.02) {
+                        resetZoom(true);
+                    } else {
+                        clampZoomPan();
+                        applyZoomTransform(true);
+                    }
+                    return;
+                }
+
+                if (zoom.mode !== 'swipe') return;
+                zoom.mode = null;
+                const touch = e.changedTouches && e.changedTouches[0];
                 if (!touch) return;
-                const dx = touch.clientX - swipeStartX;
-                const dy = touch.clientY - swipeStartY;
-                if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                const dx = touch.clientX - zoom.startX;
+                const dy = touch.clientY - zoom.startY;
+                const moved = Math.hypot(dx, dy);
+                const now = Date.now();
+
+                if (moved < 12 && (now - zoom.touchStartTime) < 300) {
+                    handleViewerTap(touch.clientX, touch.clientY, now, e);
+                    return;
+                }
+
+                // Fit-to-screen horizontal swipe changes photograph (the
+                // original gallery behaviour); when zoomed, swipes were pans.
+                if (zoom.scale <= 1.001 && Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    zoom.lastTapTime = 0;
                     stepImageViewer(dx < 0 ? 1 : -1);
+                }
+            }
+
+            stage.addEventListener('touchend', endViewerTouch, { passive: false });
+            stage.addEventListener('touchcancel', () => {
+                zoom.mode = null;
+                zoom.mouse = null;
+                if (zoom.scale <= 1.02) {
+                    resetZoom(true);
+                } else {
+                    clampZoomPan();
+                    applyZoomTransform(true);
                 }
             }, { passive: true });
 
-            viewerState.stage.addEventListener('touchcancel', () => {
-                swipeTracking = false;
-            }, { passive: true });
+            // Desktop: double-click toggles zoom; dragging pans a zoomed photo.
+            stage.addEventListener('dblclick', (e) => {
+                if (!viewerState.open) return;
+                if (Date.now() - zoom.lastTouchAt < 700) return; // touch path already handled it
+                e.preventDefault();
+                toggleZoomAt(e.clientX, e.clientY);
+            });
+
+            stage.addEventListener('mousedown', (e) => {
+                if (!viewerState.open || zoom.scale <= 1.05 || e.button !== 0) return;
+                e.preventDefault();
+                zoom.mouse = { x: e.clientX, y: e.clientY, ox: zoom.x, oy: zoom.y };
+                imgEl.style.transition = 'none';
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!zoom.mouse) return;
+                zoom.x = zoom.mouse.ox + (e.clientX - zoom.mouse.x);
+                zoom.y = zoom.mouse.oy + (e.clientY - zoom.mouse.y);
+                clampZoomPan();
+                applyZoomTransform(false);
+            });
+
+            window.addEventListener('mouseup', () => {
+                if (!zoom.mouse) return;
+                zoom.mouse = null;
+                clampZoomPan();
+                applyZoomTransform(true);
+            });
+
+            // iOS Safari page-pinch guard while the viewer owns the gesture
+            overlay.addEventListener('gesturestart', (e) => e.preventDefault());
+            imgEl.setAttribute('draggable', 'false');
+            imgEl.addEventListener('dragstart', (e) => e.preventDefault());
+
+            // Viewport changes (rotation, mobile URL bar) keep a zoomed
+            // photograph within bounds without losing the visitor's zoom.
+            window.addEventListener('resize', () => {
+                if (!viewerState.open || zoom.scale <= 1.001) return;
+                clampZoomPan();
+                applyZoomTransform(false);
+            });
         }
 
         // Find the currently displayed gallery thumbnail so the open/close
@@ -1084,10 +1482,17 @@
         function thumbRectFor(viewerIndex) {
             const item = viewerState.items[viewerIndex];
             if (!item || !item.src) return null;
-            let img = document.querySelector('#galleryGrid .gallery-item img[src="' + item.src + '"]');
-            // Featured photos connect back to their carousel card instead
-            if (!img) img = document.querySelector('#carousel .card-image img[src="' + item.src + '"]');
-            return img ? img.getBoundingClientRect() : null;
+            // Grid tiles and carousel cards now display the small thumbnail,
+            // so match on either the thumbnail or the original photograph.
+            const thumb = thumbFor(item.src);
+            const candidates = document.querySelectorAll('#galleryGrid .gallery-item img, #carousel .card-image img');
+            for (const img of candidates) {
+                const src = img.getAttribute('src');
+                if (src && (src === item.src || src === thumb || img.dataset.orig === item.src)) {
+                    return img.getBoundingClientRect();
+                }
+            }
+            return null;
         }
 
         // Fit the full original image inside the stage without changing its
@@ -1146,6 +1551,9 @@
             const item = viewerState.items[index];
             const img = viewerState.img;
             const src = img.getAttribute('src');
+
+            // Every photograph opens fit-to-screen, centred and un-zoomed
+            if (viewerState.resetZoom) viewerState.resetZoom();
 
             viewerState.overlay.classList.toggle('single', viewerState.items.length < 2);
             viewerState.subjectEl.textContent = item.subject;
@@ -1227,6 +1635,7 @@
                     img.removeAttribute('src');
                     img.style.transform = '';
                     img.style.opacity = '';
+                    if (viewerState.resetZoom) viewerState.resetZoom();
                     viewerState.closeBtn.blur();
                     // Resume automatic advancement, re-anchored from the close
                     // moment, without touching the slide the user left on.
