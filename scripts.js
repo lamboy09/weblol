@@ -5,29 +5,101 @@
         // Respect users who prefer reduced motion (used for smooth scrolling)
         const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+        // Featured Photos: one entry per photograph in images/Featured/.
+        // Titles come from each file's own name: the leading "featured"
+        // marker, trailing duplicate numbering such as (1) / (2) / (12)
+        // and accidental repeated letters (arttttt, classsss 6) are
+        // normalised in the displayed title only — the original image
+        // files and folder structure are left untouched.
         const portfolioData = [
             {
                 id: 1,
                 title: 'CLASS 10',
-                image: 'images/10th/FEATURED.jpeg',
+                image: 'images/Featured/FEATURED%20class%2010%20(2).jpeg',
                 tech: []
             },
             {
                 id: 2,
-                title: 'CLASS 10',
-                image: 'images/10th/featured%20(2).jpeg',
+                title: 'ART',
+                image: 'images/Featured/Featured%20ART%20(3).jpg',
                 tech: []
             },
             {
                 id: 3,
-                title: 'CLASS 10',
-                image: 'images/10th/FEATURED.jpeg',
+                title: 'ART',
+                image: 'images/Featured/featured%20ART%20(2).jpg',
                 tech: []
             },
             {
                 id: 4,
+                title: 'IT',
+                image: 'images/Featured/featured%20IT.jpg',
+                tech: []
+            },
+            {
+                id: 5,
+                title: 'ART',
+                image: 'images/Featured/featured%20art.jpg',
+                tech: []
+            },
+            {
+                id: 6,
+                title: 'ART',
+                image: 'images/Featured/featured%20arttttt.jpg',
+                tech: []
+            },
+            {
+                id: 7,
                 title: 'CLASS 10',
-                image: 'images/10th/featured%20(2).jpeg',
+                image: 'images/Featured/featured%20class%2010.jpeg',
+                tech: []
+            },
+            {
+                id: 8,
+                title: 'CLASS 6',
+                image: 'images/Featured/featured%20class%206%20(2).jpg',
+                tech: []
+            },
+            {
+                id: 9,
+                title: 'CLASS 6',
+                image: 'images/Featured/featured%20class%206.jpg',
+                tech: []
+            },
+            {
+                id: 10,
+                title: 'CLASS 9',
+                image: 'images/Featured/featured%20class%209.jpg',
+                tech: []
+            },
+            {
+                id: 11,
+                title: 'CLASS 6',
+                image: 'images/Featured/featured%20classsss%206.jpg',
+                tech: []
+            },
+            {
+                id: 12,
+                title: 'ENGLISH',
+                image: 'images/Featured/featured%20english.jpg',
+                tech: []
+            },
+            {
+                id: 13,
+                title: 'SOCIAL',
+                image: 'images/Featured/featured%20social.jpg',
+                tech: []
+            },
+            {
+                id: 14,
+                title: 'ART',
+                image: 'images/Featured/artt.jpg',
+                tech: []
+            },
+            {
+                id: 15,
+                title: 'CLASS 3',
+                image: 'images/Featured/featured%20class%206%20(3).jpg',
                 tech: []
             }
         ];
@@ -73,6 +145,20 @@
 
         // Initialize carousel
         let currentIndex = 0;
+        // Set for one gesture after a real swipe so the trailing synthetic
+        // click cannot also open the featured viewer.
+        let carouselSwipeSuppressedClick = false;
+
+        // Featured photographs reuse the EXACT same shared viewer as the
+        // Classes galleries and IT (no second viewer is ever created); the
+        // correct photograph is opened by its carousel index, not by title.
+        function openFeaturedViewer(index) {
+            const viewerItems = portfolioData.map(data => ({
+                src: data.image,
+                subject: data.title
+            }));
+            openImageViewer(viewerItems, index);
+        }
         const carousel = document.getElementById('carousel');
         const indicatorsContainer = document.getElementById('indicators');
 
@@ -83,7 +169,7 @@
             
             item.innerHTML = `
                 <div class="card">
-                    <div class="card-number">0${data.id}</div>
+                    <div class="card-number">${String(data.id).padStart(2, '0')}</div>
                     <div class="card-image">
                         <img src="${data.image}" alt="${data.title}" decoding="async">
                     </div>
@@ -91,6 +177,18 @@
                     <button class="card-cta" onclick="scrollToSection('classes')">Explore</button>
                 </div>
             `;
+
+            // Clicking/tapping the photograph itself expands it in the shared
+            // viewer; the Explore button keeps its own behaviour untouched.
+            const cardImage = item.querySelector('.card-image');
+            cardImage.style.cursor = 'zoom-in';
+            cardImage.addEventListener('click', () => {
+                if (carouselSwipeSuppressedClick) {
+                    carouselSwipeSuppressedClick = false;
+                    return;
+                }
+                openFeaturedViewer(index);
+            });
             
             return item;
         }
@@ -203,21 +301,150 @@
             });
         }
 
-        function nextSlide(userInitiated) {
-            currentIndex = (currentIndex + 1) % portfolioData.length;
+        // ---- Reliable navigation: one timer, never double advancement ----
+        //
+        // The auto-rotation interval and a Next/Previous click can fire within
+        // milliseconds of each other (clicking Next right at the ~3.5s
+        // transition). Without coordination both would increment the index and
+        // the carousel would appear to skip two photographs. Every step below
+        // keeps each perceived navigation action to exactly ONE index change:
+        //
+        // * startAutoRotate() always clears the previous interval first, so at
+        //   most one automatic timer is ever active.
+        // * Every manual navigation restarts the timer immediately, anchoring
+        //   the next automatic tick to the click, so a tick can never fire on
+        //   the heels of a click and add a second step.
+        // * A manual click that lands just AFTER an automatic advance is
+        //   coalesced into that advance (it is the same transition the user
+        //   already saw start) instead of stepping a second time. Rapid manual
+        //   clicking is never coalesced — only an automatic tick counts.
+        // * All index mutation goes through stepCarousel(): exactly one step,
+        //   exactly one updateCarousel() render per navigation.
+        // * A transition lock covers the running navigation: while the CSS
+        //   transition of the current step is in flight, further navigation
+        //   (buttons, swipes, indicators, keys, auto ticks) is ignored. This
+        //   prevents overlapping transforms that would overlap images or break
+        //   the layout. The lock uses the REAL transition state, not a fixed
+        //   timeout: it releases on the centre item's transitionend (with a
+        //   safety backstop just above the known transition duration), so
+        //   controls come back the moment the step has settled.
+
+        function stepCarousel(offset) {
+            currentIndex = (currentIndex + offset + portfolioData.length) % portfolioData.length;
             updateCarousel();
-            if (userInitiated) startAutoRotate();
+            preloadNeighbours();
+        }
+
+        // Automatic and manual transitions within this window of each other
+        // describe the same click, not two separate navigation actions.
+        const COALESCE_WINDOW_MS = 600;
+        const CAROUSEL_TRANSITION_MS = 800;  // keep in sync with .carousel-item's CSS
+        let lastAutoAdvanceAt = -Infinity; // last automatically-driven advance
+        let lastManualAdvanceAt = 0;      // last user-initiated advance
+        let carouselLocked = false;       // a transition is genuinely in flight
+        let lockBackstopTimeout = null;
+
+        function recentAutoAdvance() {
+            return lastAutoAdvanceAt > lastManualAdvanceAt &&
+                (performance.now() - lastAutoAdvanceAt) < COALESCE_WINDOW_MS;
+        }
+
+        function recentManualAdvance() {
+            return (performance.now() - lastManualAdvanceAt) < COALESCE_WINDOW_MS;
+        }
+
+        // Warm the browser cache for the photographs the user is most likely
+        // to need next, so future steps render instantly without flashes.
+        function preloadNeighbours() {
+            const count = portfolioData.length;
+            [-1, 1].forEach(offset => {
+                const item = portfolioData[(currentIndex + offset + count) % count];
+                if (item) {
+                    const img = new Image();
+                    img.decoding = 'async';
+                    img.src = item.image;
+                }
+            });
+        }
+
+        // Release the lock based on the real transition: listen for the centre
+        // item's transitionend, with a short backstop above the known duration
+        // only in case no event ever fires (e.g. animations unsupported).
+        function beginCarouselTransition() {
+            carouselLocked = true;
+            if (REDUCED_MOTION) {
+                // No CSS transition runs, so there is nothing to wait for.
+                carouselLocked = false;
+                return;
+            }
+            clearTimeout(lockBackstopTimeout);
+            const centre = [...document.querySelectorAll('.carousel-item')]
+                .find(item => item.style.zIndex === '10');
+            if (!centre) { carouselLocked = false; return; }
+            const settle = () => {
+                centre.removeEventListener('transitionend', settle);
+                clearTimeout(lockBackstopTimeout);
+                carouselLocked = false;
+            };
+            centre.addEventListener('transitionend', settle, { once: true });
+            lockBackstopTimeout = setTimeout(settle, CAROUSEL_TRANSITION_MS + 150);
+        }
+
+        function nextSlide(userInitiated) {
+            if (userInitiated) {
+                if (recentAutoAdvance()) {
+                    // The automatic transition was this click's change.
+                    lastManualAdvanceAt = performance.now();
+                    startAutoRotate(); // re-anchor the next tick to the click
+                    return;
+                }
+                if (carouselLocked) return; // a transition is in flight
+                lastManualAdvanceAt = performance.now();
+                stepCarousel(1);
+                beginCarouselTransition();
+                startAutoRotate();
+            } else {
+                // Automatic tick: a legitimate timer can only fire 3.5s after
+                // the last restart, so any tick landing soon after a manual
+                // navigation is a stray/leftover one — drop it entirely.
+                if (recentManualAdvance()) return;
+                if (carouselLocked) return; // never collide with a transition
+                lastAutoAdvanceAt = performance.now();
+                stepCarousel(1);
+                beginCarouselTransition();
+            }
         }
 
         function prevSlide(userInitiated) {
-            currentIndex = (currentIndex - 1 + portfolioData.length) % portfolioData.length;
-            updateCarousel();
-            if (userInitiated) startAutoRotate();
+            if (userInitiated) {
+                if (recentAutoAdvance()) {
+                    lastManualAdvanceAt = performance.now();
+                    startAutoRotate();
+                    return;
+                }
+                if (carouselLocked) return;
+                lastManualAdvanceAt = performance.now();
+                stepCarousel(-1);
+                beginCarouselTransition();
+                startAutoRotate();
+            } else {
+                if (recentManualAdvance()) return;
+                if (carouselLocked) return;
+                lastAutoAdvanceAt = performance.now();
+                stepCarousel(-1);
+                beginCarouselTransition();
+            }
         }
 
         function goToSlide(index) {
+            // Indicator jumps are user navigation too: count them manually and
+            // re-anchor the automatic timer so no tick fires near the jump.
+            if (carouselLocked || index === currentIndex) return;
+            lastManualAdvanceAt = performance.now();
             currentIndex = index;
             updateCarousel();
+            preloadNeighbours();
+            beginCarouselTransition();
             startAutoRotate();
         }
 
@@ -225,11 +452,12 @@
         document.getElementById('nextBtn').addEventListener('click', () => nextSlide(true));
         document.getElementById('prevBtn').addEventListener('click', () => prevSlide(true));
 
-        // Keyboard navigation
+        // Keyboard navigation (treated as manual so arrows respect the
+        // transition lock and never race the automatic timer)
         document.addEventListener('keydown', (e) => {
             if (viewerState && viewerState.open) return; // image viewer owns keys while open
-            if (e.key === 'ArrowLeft') prevSlide();
-            if (e.key === 'ArrowRight') nextSlide();
+            if (e.key === 'ArrowLeft') prevSlide(true);
+            if (e.key === 'ArrowRight') nextSlide(true);
         });
 
         // Update carousel on window resize
@@ -245,18 +473,44 @@
         initCarousel();
         initParticles();
 
-        // Continuous auto-rotation of the featured carousel (infinite loop)
+        // Continuous auto-rotation of the featured carousel (infinite loop).
+        // The interval is always cleared before being replaced, so only ONE
+        // automatic timer can ever be active.
+        const AUTO_ROTATE_MS = 3500; // automatic advance roughly every 3.5s
+
         function startAutoRotate() {
-            clearInterval(autoRotateTimer);
-            autoRotateTimer = setInterval(nextSlide, 4000);
+            if (autoRotateTimer !== null) clearInterval(autoRotateTimer);
+            autoRotateTimer = setInterval(() => nextSlide(false), AUTO_ROTATE_MS);
+        }
+
+        function stopAutoRotate() {
+            if (autoRotateTimer !== null) {
+                clearInterval(autoRotateTimer);
+                autoRotateTimer = null;
+            }
         }
 
         let autoRotateTimer = null;
         startAutoRotate();
 
+        // Proper cleanup: the timer never outlives the page session
+        window.addEventListener('pagehide', stopAutoRotate);
+
         // Classes gallery data (image files grouped by subject folder)
         const classesData = {
-            'class-3': [],
+            // Class 3: the board photo "class 3.jpg" is the cover and always
+            // comes first; the remaining photos are grouped by subject with
+            // filename variants (mathh, Sociall) shown as their clean subject.
+            'class-3': [
+                { src: 'images/3rd/class%203.jpg', subject: 'CLASS 3' },
+                { src: 'images/3rd/Math.jpg', subject: 'Math' },
+                { src: 'images/3rd/mathh.jpg', subject: 'Math' },
+                { src: 'images/3rd/social.jpg', subject: 'Social' },
+                { src: 'images/3rd/Sociall.jpg', subject: 'Social' },
+                { src: 'images/3rd/english.jpg', subject: 'English' },
+                { src: 'images/3rd/telugu.jpg', subject: 'Telugu' },
+                { src: 'images/3rd/hindi.jpg', subject: 'Hindi' }
+            ],
             'class-4': [],
             'class-5': [],
             'class-6': [],
@@ -282,7 +536,28 @@
                 { src: 'images/7th/hindii.jpg', subject: 'Hindi' },
                 { src: 'images/7th/sanskrit.jpeg', subject: 'Sanskrit' }
             ],
-            'class-8': [],
+            // Class 8: every valid photo from images/8th/ (originals kept
+            // untouched). Filenames are deliberately ignored — each gallery
+            // tile displays only the clean title CLASS 8, exactly like the
+            // other class galleries.
+            'class-8': [
+                { src: 'images/8th/Copy%20of%2020261031_142247.jpg', subject: 'CLASS 8' },
+                { src: 'images/8th/Copy%20of%2020261031_142315.jpg', subject: 'CLASS 8' },
+                { src: 'images/8th/Copy%20of%2020261031_142439.jpg', subject: 'CLASS 8' },
+                { src: 'images/8th/Copy%20of%2020261031_142521.jpg', subject: 'CLASS 8' },
+                { src: 'images/8th/Copy%20of%2020261031_142606.jpg', subject: 'CLASS 8' },
+                { src: 'images/8th/hindi.jpg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%203.25.45%20PM.jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%203.48.33%20PM.jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.19.59%20PM.jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.19.59%20PM%20(1).jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.00%20PM.jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.00%20PM%20(1).jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.00%20PM%20(2).jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.02%20PM%20(1).jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.03%20PM.jpeg', subject: 'CLASS 8' },
+                { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.03%20PM%20(1).jpeg', subject: 'CLASS 8' }
+            ],
             'class-9': [],
             'class-10': [
                 { src: 'images/10th/math.jpeg', subject: 'Math' },
@@ -312,10 +587,35 @@
                 { src: 'images/10th/hindii.jpeg', subject: 'Hindi' },
                 { src: 'images/10th/hindiiii.jpeg', subject: 'Hindi' },
                 { src: 'images/10th/sanskrit.jpeg', subject: 'Sanskrit' }
+            ],
+            // IT subject gallery: every photo from images/IT/ (originals kept
+            // untouched; filenames that are duplicates or numbered copies all
+            // display as the clean subject title IT).
+            'class-it': [
+                { src: 'images/IT/It.jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(2).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(3).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(5).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(6).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(7).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(9).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(11).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(14).jpg', subject: 'IT' },
+                { src: 'images/IT/it%20(15).jpg', subject: 'IT' }
             ]
         };
 
-        const classOrder = ['class-3', 'class-4', 'class-5', 'class-6', 'class-7', 'class-8', 'class-9', 'class-10'];
+        const classOrder = ['class-3', 'class-4', 'class-5', 'class-6', 'class-7', 'class-8', 'class-9', 'class-10', 'class-it'];
+
+        // Subject tabs read differently for the IT gallery (a subject, not a
+        // class year), so the label comes from this mapping.
+        function classTabLabel(key) {
+            return key === 'class-it' ? 'IT' : 'Class ' + key.split('-')[1];
+        }
+
+        function classHeadingLabel(key) {
+            return key === 'class-it' ? 'IT' : 'CLASS ' + key.split('-')[1].toUpperCase();
+        }
 
         // Initialize classes gallery
         function initClassesGallery() {
@@ -327,7 +627,7 @@
                 const tab = document.createElement('div');
                 tab.className = 'category-tab';
                 tab.dataset.classKey = key;
-                tab.textContent = 'Class ' + key.split('-')[1];
+                tab.textContent = classTabLabel(key);
                 tab.addEventListener('click', () => selectClass(key));
                 classPicker.appendChild(tab);
             });
@@ -341,7 +641,7 @@
             });
             const caption = document.getElementById('galleryCaption');
             if (caption) {
-                caption.textContent = 'CLASS ' + key.split('-')[1].toUpperCase();
+                caption.textContent = classHeadingLabel(key);
             }
 
             const galleryGrid = document.getElementById('galleryGrid');
@@ -410,8 +710,7 @@
 
         // Stop auto-rotation while the tab is hidden (saves battery / CPU)
         function pauseAutoRotate() {
-            clearInterval(autoRotateTimer);
-            autoRotateTimer = null;
+            stopAutoRotate();
         }
 
         document.addEventListener('visibilitychange', () => {
@@ -448,6 +747,11 @@
                 const dx = touch.clientX - startX;
                 const dy = touch.clientY - startY;
                 if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+                    // Browsers emit the trailing click of this gesture within
+                    // a few ms; the flag self-clears once that click has had
+                    // time to fire, so the NEXT tap still opens the viewer.
+                    carouselSwipeSuppressedClick = true;
+                    setTimeout(() => { carouselSwipeSuppressedClick = false; }, 150);
                     dx < 0 ? nextSlide(true) : prevSlide(true);
                 }
                 startAutoRotate();
@@ -592,9 +896,9 @@
             const maxDistance = waveRadius(x, y) + 80;
             const wave = document.createElement('div');
             wave.className = 'theme-wave';
-            const core = nextTheme === 'light' ? '#F3F0E8' : '#0A0A0A';
+            const core = nextTheme === 'light' ? '#F4F0E6' : '#0A0A0A';
             const rim = nextTheme === 'light'
-                ? 'rgba(153, 69, 255, 0.16)'
+                ? 'rgba(128, 81, 181, 0.16)'
                 : 'rgba(0, 255, 255, 0.18)';
 
             wave.style.left = x + 'px';
@@ -780,7 +1084,9 @@
         function thumbRectFor(viewerIndex) {
             const item = viewerState.items[viewerIndex];
             if (!item || !item.src) return null;
-            const img = document.querySelector('#galleryGrid .gallery-item img[src="' + item.src + '"]');
+            let img = document.querySelector('#galleryGrid .gallery-item img[src="' + item.src + '"]');
+            // Featured photos connect back to their carousel card instead
+            if (!img) img = document.querySelector('#carousel .card-image img[src="' + item.src + '"]');
             return img ? img.getBoundingClientRect() : null;
         }
 
@@ -892,6 +1198,9 @@
             viewerState.busy = true;
 
             document.body.classList.add('viewer-open');
+            // Suspend the featured carousel's automatic advancement behind the
+            // viewer. The current slide is kept exactly where it is.
+            pauseAutoRotate();
             viewerState.overlay.classList.add('open');
             showViewerImage(index, true);
 
@@ -919,6 +1228,9 @@
                     img.style.transform = '';
                     img.style.opacity = '';
                     viewerState.closeBtn.blur();
+                    // Resume automatic advancement, re-anchored from the close
+                    // moment, without touching the slide the user left on.
+                    startAutoRotate();
                 }, REDUCED_MOTION ? 0 : VIEWER_FADE_MS + 40);
             };
 

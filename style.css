@@ -31,12 +31,55 @@
 	--shadow-header: 0 10px 30px rgba(0, 0, 0, 0.8);
 	--shadow-card: 0 20px 40px rgba(0, 0, 0, 0.8);
 	--shadow-btn: 0 5px 15px rgba(0, 0, 0, 0.5);
+	--shadow-rest: none;
 	--inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 	--scanline: rgba(255, 255, 255, 0.5);
 	--fiber-line: rgba(255, 255, 255, 0.03);
 	--grid-rgb: 255, 51, 51;
 	--surface-a: rgba(42, 42, 42, 0.5);
 	--surface-b: rgba(26, 26, 26, 0.8);
+
+	/* Accent RGB triplets and tinted glows. Components reference these
+	   instead of literal rgba() values so every purple/teal wash can be
+	   re-toned per theme without duplicating a single component rule. */
+	--accent-purple-rgb: 153, 69, 255;
+	--accent-cyan-rgb: 0, 255, 255;
+	--tint-purple: rgba(var(--accent-purple-rgb), 0.08);
+	--tint-purple-hover: rgba(var(--accent-purple-rgb), 0.1);
+	--hero-glow: rgba(var(--accent-purple-rgb), 0.1);
+	--card-number: rgba(var(--accent-purple-rgb), 0.1);
+	--glow-purple-soft: rgba(var(--accent-purple-rgb), 0.2);
+	--glow-purple-mid: rgba(var(--accent-purple-rgb), 0.3);
+	--glow-purple-hover: rgba(var(--accent-purple-rgb), 0.35);
+	--glow-purple-strong: rgba(var(--accent-purple-rgb), 0.45);
+	--glow-purple-max: rgba(var(--accent-purple-rgb), 0.5);
+	--glow-teal: rgba(var(--accent-cyan-rgb), 0.25);
+
+	/* Surface roles - one token per layer of the visual hierarchy:
+	   page wash, section bands, footer, menus, controls and states. */
+	--body-wash: linear-gradient(135deg,
+			var(--primary-black) 0%,
+			var(--carbon-dark) 25%,
+			var(--carbon-medium) 50%,
+			var(--carbon-dark) 75%,
+			var(--primary-black) 100%);
+	--classes-bg: linear-gradient(180deg,
+			var(--carbon-dark) 0%,
+			var(--primary-black) 100%);
+	--about-bg: linear-gradient(180deg,
+			var(--primary-black) 0%,
+			rgba(var(--accent-purple-rgb), 0.02) 50%,
+			var(--primary-black) 100%);
+	--footer-bg: var(--primary-black);
+	--nav-panel-bg: rgba(var(--header-rgb), 0.98);
+	--control-bg: rgba(var(--header-rgb), 0.06);
+	--divider: var(--carbon-medium);
+	--indicator-bg: var(--metal-dark);
+	--indicator-border: var(--metal-light);
+	--hover-bg: transparent;
+	--active-bg: transparent;
+	--active-text: var(--accent-cyan);
+	--header-shadow: none;
 
 	color-scheme: dark;
 }
@@ -66,12 +109,7 @@ body::before {
 			transparent,
 			transparent 2px,							var(--fiber-line) 2px,
 							var(--fiber-line) 4px),
-		linear-gradient(135deg,
-			var(--primary-black) 0%,
-			var(--carbon-dark) 25%,
-			var(--carbon-medium) 50%,
-			var(--carbon-dark) 75%,
-			var(--primary-black) 100%);
+		var(--body-wash);
 	z-index: -2;
 }
 
@@ -142,7 +180,7 @@ body::after {
 	object-fit: contain;
 	position: relative;
 	z-index: 2;
-	filter: drop-shadow(0 0 18px rgba(153, 69, 255, 0.45));
+	filter: drop-shadow(0 0 18px var(--glow-purple-strong));
 }
 
 /* Cool spinning arcs behind the logo (the logo itself stays fixed, facing forward) */
@@ -151,7 +189,7 @@ body::after {
 	inset: 24px;
 	border-radius: 50%;
 	background: radial-gradient(circle,
-			rgba(153, 69, 255, 0.35),
+			var(--glow-purple-hover),
 			transparent 70%);
 	animation: loaderGlow 2.2s ease-in-out infinite;
 }
@@ -232,6 +270,7 @@ body::after {
 				rgba(var(--header-rgb), 0) 100%);
 	backdrop-filter: blur(20px);
 	border-bottom: 1px solid var(--header-border);
+	box-shadow: var(--header-shadow);
 	z-index: 1000;
 	transition: all 0.3s ease;
 }
@@ -366,6 +405,7 @@ body::after {
 	font-weight: 500;
 	letter-spacing: 1px;
 	font-size: 14px;
+	border-radius: 10px;
 }
 
 .nav-menu a::before {
@@ -383,6 +423,7 @@ body::after {
 @media (hover: hover) and (pointer: fine) {
 	.nav-menu a:hover {
 		color: var(--text-primary);
+		background: var(--hover-bg);
 	}
 
 	.nav-menu a:hover::before {
@@ -395,7 +436,8 @@ body::after {
 }
 
 .nav-menu a.active {
-	color: var(--accent-cyan);
+	color: var(--active-text);
+	background: var(--active-bg);
 }
 
 .menu-toggle {
@@ -437,7 +479,7 @@ body::after {
 	padding: 120px 20px 80px;
 	overflow: hidden;
 	background: radial-gradient(ellipse at center,
-			rgba(153, 69, 255, 0.1) 0%,
+			var(--hero-glow) 0%,
 			transparent 50%);
 }
 
@@ -510,7 +552,7 @@ body::after {
 	right: 30px;
 	font-size: 72px;
 	font-weight: 900;
-	color: rgba(153, 69, 255, 0.1);
+	color: var(--card-number);
 	font-family: 'Orbitron', monospace;
 }
 
@@ -563,13 +605,13 @@ body::after {
 	letter-spacing: 2px;
 	cursor: pointer;
 	transition: all 0.3s ease;
-	box-shadow: 0 5px 15px rgba(153, 69, 255, 0.3);
+	box-shadow: 0 5px 15px var(--glow-purple-mid);
 }
 
 @media (hover: hover) and (pointer: fine) {
 	.card-cta:hover {
 		transform: translateY(-2px);
-		box-shadow: 0 8px 25px rgba(153, 69, 255, 0.5);
+		box-shadow: 0 8px 25px var(--glow-purple-max);
 	}
 }
 
@@ -604,7 +646,7 @@ body::after {
 	.carousel-btn:hover {
 		border-color: var(--accent-purple);
 		box-shadow:
-			0 8px 25px rgba(153, 69, 255, 0.3),
+			0 8px 25px var(--glow-purple-mid),
 			inset 0 1px 0 rgba(255, 255, 255, 0.2);
 		transform: scale(1.1);
 	}
@@ -624,8 +666,8 @@ body::after {
 	position: relative;
 	width: 12px;
 	height: 12px;
-	background: var(--metal-dark);
-	border: 1px solid var(--metal-light);
+	background: var(--indicator-bg);
+	border: 1px solid var(--indicator-border);
 	border-radius: 50%;
 	cursor: pointer;
 	transition: all 0.3s ease;
@@ -640,17 +682,14 @@ body::after {
 
 .indicator.active {
 	background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
-	box-shadow: 0 0 10px rgba(153, 69, 255, 0.5);
+	box-shadow: 0 0 10px var(--glow-purple-max);
 	transform: scale(1.3);
 }
 
 /* NEW: Prism Philosophy Section */
 .philosophy-section {
 	padding: 120px 30px;
-	background: linear-gradient(180deg,
-			var(--primary-black) 0%,
-			rgba(153, 69, 255, 0.02) 50%,
-			var(--primary-black) 100%);
+	background: var(--about-bg);
 	position: relative;
 	overflow: hidden;
 }
@@ -668,7 +707,7 @@ body::after {
 	margin: 0 auto 60px;
 	position: relative;
 	overflow: hidden;
-	background: var(--carbon-medium);
+	background: var(--divider);
 }
 
 .prism-line::before {
@@ -823,7 +862,7 @@ body::after {
 
 @media (hover: hover) and (pointer: fine) {
 	.category-tab:hover {
-		background: rgba(153, 69, 255, 0.1);
+		background: var(--tint-purple-hover);
 		border-color: var(--accent-purple);
 		color: var(--text-primary);
 	}
@@ -833,7 +872,7 @@ body::after {
 	background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
 	border-color: var(--accent-purple);
 	color: #ffffff;
-	box-shadow: 0 5px 20px rgba(153, 69, 255, 0.3);
+	box-shadow: 0 5px 20px var(--glow-purple-mid);
 }
 
 /* Gallery caption (active class heading) */
@@ -849,13 +888,14 @@ body::after {
 	-webkit-background-clip: text;
 	-webkit-text-fill-color: transparent;
 	background-clip: text;
-	filter: drop-shadow(0 0 12px rgba(0, 255, 255, 0.25));
+	filter: drop-shadow(0 0 12px var(--glow-teal));
 }
 
 /* Credits Grid */
 .credits-grid {
 	display: grid;
-	grid-template-columns: 1.2fr 0.8fr;
+	grid-template-columns: 1fr 1fr;
+	align-items: stretch;
 	gap: 40px;
 	max-width: 950px;
 	margin: 0 auto;
@@ -874,6 +914,9 @@ body::after {
 	position: relative;
 	overflow: hidden;
 	transition: all 0.3s ease;
+	box-shadow: var(--shadow-rest);
+	/* Lets the secondary credit name size itself against this card's width */
+	container-type: inline-size;
 }
 
 .credit-card::before {
@@ -897,7 +940,7 @@ body::after {
 	.credit-card:hover {
 		transform: translateY(-5px);
 		border-color: var(--accent-purple);
-		box-shadow: 0 15px 35px rgba(153, 69, 255, 0.2);
+		box-shadow: 0 15px 35px var(--glow-purple-soft);
 	}
 }
 
@@ -923,7 +966,7 @@ body::after {
 /* Prominent developer credit */
 .credit-card.primary {
 	background: linear-gradient(135deg,
-			rgba(153, 69, 255, 0.08),
+			var(--tint-purple),
 			var(--surface-b));
 	border-color: var(--accent-purple);
 }
@@ -934,7 +977,7 @@ body::after {
 	-webkit-background-clip: text;
 	-webkit-text-fill-color: transparent;
 	background-clip: text;
-	filter: drop-shadow(0 0 15px rgba(153, 69, 255, 0.35));
+	filter: drop-shadow(0 0 15px var(--glow-purple-hover));
 }
 
 .credit-card.primary .credit-label {
@@ -943,16 +986,16 @@ body::after {
 
 /* Photography credit */
 .credit-card.secondary .credit-name {
-	font-size: 22px;
+	font-size: 30px;
+	/* Fills the card width while keeping a clear gap from the edges */
+	font-size: clamp(30px, 14cqw, 54px);
 	font-weight: 700;
 }
 
 /* Classes Gallery Section */
 .classes-section {
 	padding: 120px 30px;
-	background: linear-gradient(180deg,
-			var(--carbon-dark) 0%,
-			var(--primary-black) 100%);
+	background: var(--classes-bg);
 	position: relative;
 	z-index: 2;
 }
@@ -971,7 +1014,7 @@ body::after {
 	-webkit-background-clip: text;
 	-webkit-text-fill-color: transparent;
 	background-clip: text;
-	filter: drop-shadow(0 0 20px rgba(153, 69, 255, 0.45));
+	filter: drop-shadow(0 0 20px var(--glow-purple-strong));
 }
 
 .classes-container {
@@ -1003,13 +1046,14 @@ body::after {
 	text-align: center;
 	overflow: hidden;
 	transition: all 0.3s ease;
+	box-shadow: var(--shadow-rest);
 }
 
 @media (hover: hover) and (pointer: fine) {
 	.gallery-item:hover {
 		transform: translateY(-5px);
 		border-color: var(--accent-purple);
-		box-shadow: 0 15px 35px rgba(153, 69, 255, 0.2);
+		box-shadow: 0 15px 35px var(--glow-purple-soft);
 	}
 }
 
@@ -1072,7 +1116,7 @@ body::after {
 /* Footer */
 .footer {
 	padding: 40px 30px;
-	background: var(--primary-black);
+	background: var(--footer-bg);
 	border-top: 1px solid var(--metal-dark);
 	position: relative;
 }
@@ -1185,7 +1229,7 @@ body::after {
 		left: -100%;
 		top: 85px;
 		flex-direction: column;
-		background: rgba(var(--header-rgb), 0.98);
+		background: var(--nav-panel-bg);
 		width: 100%;
 		text-align: center;
 		transition: 0.3s;
@@ -1276,37 +1320,103 @@ body::after {
 
 /* ========== Premium Theme Switcher (Dark default / Light) ========== */
 
-/* Light Mode - warm cream-white palette with a subtle grey undertone.
+/* Light Mode - warm cream-white palette with a clear surface hierarchy.
    Only variables change; layout, spacing, animations and the carousel
-   are completely untouched. */
+   are completely untouched. Dark mode keeps every original value. */
 html[data-theme="light"] {
-	--primary-black: #f3f0e8;
-	--carbon-dark: #edeae2;
-	--carbon-medium: #f8f6f0;
-	--carbon-light: #e5e1d7;
-	--metal-dark: #ddd9cf;
-	--metal-light: #d2cfc4;
-	--text-primary: #292b30;
-	--text-secondary: #74736d;
-	--text-dim: #8f8e86;
-	--accent-cyan: #0891b2;
-	--accent-green: #10b981;
-	--accent-blue: #2563eb;
-	--accent-red: #e11d48;
+	/* Page and surface levels (page < band < card < highlight) */
+	--primary-black: #f4f0e6;
+	--carbon-dark: #ede7da;
+	--carbon-medium: #fffcf5;
+	--carbon-light: #e8e1d4;
+	--metal-dark: #d5ccbd;
+	--metal-light: #bfb3a0;
 
-	--header-rgb: 237, 234, 226;
-	--header-border: #ddd9cf;
-	--shadow-header: 0 10px 30px rgba(58, 55, 46, 0.08);
-	--shadow-card: 0 20px 40px rgba(58, 55, 46, 0.1);
-	--shadow-btn: 0 5px 15px rgba(58, 55, 46, 0.08);
-	--inset-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.8);
-	--scanline: rgba(153, 69, 255, 0.25);
-	--fiber-line: rgba(41, 43, 48, 0.03);
-	--grid-rgb: 153, 69, 255;
-	--surface-a: rgba(248, 246, 240, 0.95);
-	--surface-b: rgba(237, 234, 226, 0.95);
+	/* Text - all three levels clear AA on cream */
+	--text-primary: #263238;
+	--text-secondary: #54606a;
+	--text-dim: #60686c;
+
+	/* Accents - teal leads; blue and purple reserved for gradients */
+	--accent-cyan: #06787c;
+	--accent-green: #0e8f7e;
+	--accent-blue: #4568c9;
+	--accent-purple: #8051b5;
+	--accent-red: #d03650;
+
+	/* Accent tints and glows, softened so light surfaces stay clean */
+	--accent-purple-rgb: 128, 81, 181;
+	--accent-cyan-rgb: 6, 120, 124;
+	--tint-purple: rgba(var(--accent-purple-rgb), 0.07);
+	--tint-purple-hover: rgba(var(--accent-purple-rgb), 0.12);
+	--hero-glow: rgba(var(--accent-purple-rgb), 0.06);
+	--card-number: rgba(var(--accent-purple-rgb), 0.09);
+	--glow-purple-soft: rgba(var(--accent-purple-rgb), 0.14);
+	--glow-purple-mid: rgba(var(--accent-purple-rgb), 0.2);
+	--glow-purple-hover: rgba(var(--accent-purple-rgb), 0.26);
+	--glow-purple-strong: rgba(var(--accent-purple-rgb), 0.3);
+	--glow-purple-max: rgba(var(--accent-purple-rgb), 0.32);
+	--glow-teal: rgba(var(--accent-cyan-rgb), 0.18);
+
+	/* Header, menu panel and the theme toggle */
+	--header-rgb: 255, 252, 245;
+	--header-border: #d5ccbd;
+	--header-shadow: 0 6px 20px rgba(74, 66, 52, 0.08);
+	--nav-panel-bg: #fffcf5;
+	--control-bg: #f3eee2;
+
+	/* Elevation - restrained warm shadows instead of dark-mode depth */
+	--shadow-header: 0 10px 28px rgba(74, 66, 52, 0.1);
+	--shadow-card: 0 12px 28px rgba(74, 66, 52, 0.1), 0 2px 6px rgba(74, 66, 52, 0.06);
+	--shadow-btn: 0 4px 12px rgba(74, 66, 52, 0.1);
+	--shadow-rest: 0 6px 18px rgba(74, 66, 52, 0.06);
+	--inset-highlight: inset 0 1px 0 #ffffff;
+
+	/* Background texture */
+	--body-wash: linear-gradient(135deg,
+			#f4f0e6 0%,
+			#efe9dd 50%,
+			#f4f0e6 100%);
+	--fiber-line: rgba(38, 50, 56, 0.025);
+	--scanline: rgba(128, 81, 181, 0.35);
+	--grid-rgb: 128, 81, 181;
+
+	/* Section bands - alternate against the page background */
+	--classes-bg: #ede7da;
+	--about-bg: #f4f0e6;
+	--footer-bg: #ede7da;
+	--divider: #d8d0c3;
+
+	/* Cards, controls and their interaction states */
+	--surface-a: #fffcf5;
+	--surface-b: #faf5eb;
+	--indicator-bg: #e8e1d4;
+	--indicator-border: #b9ac98;
+	--hover-bg: #e6ded0;
+	--active-bg: #dce9e5;
+	--active-text: #056065;
 
 	color-scheme: light;
+}
+
+/* Light-mode interaction details. Scoped so Dark mode keeps its
+   original focus rings, glows and control elevation untouched. */
+html[data-theme="light"] .nav-menu a:focus-visible,
+html[data-theme="light"] .carousel-btn:focus-visible,
+html[data-theme="light"] .card-cta:focus-visible {
+	outline: 2px solid var(--accent-purple);
+	outline-offset: 3px;
+}
+
+html[data-theme="light"] .viewer-btn {
+	box-shadow: 0 2px 8px rgba(74, 66, 52, 0.08);
+}
+
+@media (max-width: 768px) {
+	/* The mobile menu panel is a solid sheet - lift it off the page */
+	html[data-theme="light"] .nav-menu {
+		box-shadow: 0 18px 40px rgba(74, 66, 52, 0.14);
+	}
 }
 
 /* Sun / Moon toggle - aligned with the nav items */
@@ -1322,7 +1432,7 @@ html[data-theme="light"] {
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	background: rgba(var(--header-rgb), 0.06);
+	background: var(--control-bg);
 	border: 1px solid var(--metal-dark);
 	border-radius: 50%;
 	color: var(--text-secondary);
@@ -1335,7 +1445,7 @@ html[data-theme="light"] {
 	.theme-toggle:hover {
 		color: var(--accent-cyan);
 		border-color: var(--accent-purple);
-		box-shadow: 0 0 15px rgba(153, 69, 255, 0.35);
+		box-shadow: 0 0 15px var(--glow-purple-hover);
 		transform: translateY(-2px);
 	}
 }
@@ -1454,7 +1564,7 @@ html.theme-transition body *:not(.carousel-item) {
 
 	.card-cta:active {
 		transform: scale(0.96);
-		box-shadow: 0 5px 15px rgba(153, 69, 255, 0.4);
+		box-shadow: 0 5px 15px var(--glow-purple-strong);
 	}
 
 	.category-tab:active {
@@ -1593,10 +1703,6 @@ html.theme-transition body *:not(.carousel-item) {
 
 	.credit-card.primary .credit-name {
 		font-size: 22px;
-	}
-
-	.credit-card.secondary .credit-name {
-		font-size: 18px;
 	}
 
 	.gallery-grid {
@@ -1824,7 +1930,7 @@ body.viewer-open {
 	.viewer-btn:hover {
 		transform: translateY(-2px);
 		border-color: var(--accent-purple);
-		box-shadow: 0 0 15px rgba(153, 69, 255, 0.35);
+		box-shadow: 0 0 15px var(--glow-purple-hover);
 	}
 }
 
