@@ -584,9 +584,45 @@
                 { src: 'images/3rd/telugu.jpg', subject: 'Telugu' },
                 { src: 'images/3rd/hindi.jpg', subject: 'Hindi' }
             ],
-            'class-4': [],
-            'class-5': [],
-            'class-6': [],
+            // Class 4: two class-named board photos lead as CLASS 4; the rest
+            // are grouped by subject (mathh shown as Math, Sciencee/scuiencee
+            // as Science, ART as Art, It as IT).
+            'class-4': [
+                { src: 'images/4th/Class%204.jpg', subject: 'CLASS 4' },
+                { src: 'images/4th/Class%204%20.jpg', subject: 'CLASS 4' },
+                { src: 'images/4th/math.jpg', subject: 'Math' },
+                { src: 'images/4th/mathh.jpg', subject: 'Math' },
+                { src: 'images/4th/Science.jpg', subject: 'Science' },
+                { src: 'images/4th/Sciencee.jpg', subject: 'Science' },
+                { src: 'images/4th/scuiencee.jpg', subject: 'Science' },
+                { src: 'images/4th/Social.jpg', subject: 'Social' },
+                { src: 'images/4th/English.jpg', subject: 'English' },
+                { src: 'images/4th/Hindi.jpg', subject: 'Hindi' },
+                { src: 'images/4th/ART.jpg', subject: 'Art' },
+                { src: 'images/4th/It.jpg', subject: 'IT' }
+            ],
+            // Class 5: "Class 5.jpg" is the cover; filename variants
+            // (Englishh, sciencee/scienceeee, Sociall/Socialll) are normalised.
+            'class-5': [
+                { src: 'images/5th/Class%205.jpg', subject: 'CLASS 5' },
+                { src: 'images/5th/Math.jpg', subject: 'Math' },
+                { src: 'images/5th/Science.jpg', subject: 'Science' },
+                { src: 'images/5th/sciencee.jpg', subject: 'Science' },
+                { src: 'images/5th/scienceeee.jpg', subject: 'Science' },
+                { src: 'images/5th/Social.jpg', subject: 'Social' },
+                { src: 'images/5th/Sociall.jpg', subject: 'Social' },
+                { src: 'images/5th/Socialll.jpg', subject: 'Social' },
+                { src: 'images/5th/English.jpg', subject: 'English' },
+                { src: 'images/5th/Englishh.jpg', subject: 'English' },
+                { src: 'images/5th/Hindi.jpg', subject: 'Hindi' }
+            ],
+            // Class 6: three subject photos only - no class-named cover image
+            // exists in images/6th/, so none is added.
+            'class-6': [
+                { src: 'images/6th/English.jpg', subject: 'English' },
+                { src: 'images/6th/Telugu.jpg', subject: 'Telugu' },
+                { src: 'images/6th/Hindi.jpg', subject: 'Hindi' }
+            ],
             'class-7': [
                 { src: 'images/7th/math.jpeg', subject: 'Math' },
                 { src: 'images/7th/math%20(2).jpeg', subject: 'Math' },
@@ -631,7 +667,31 @@
                 { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.03%20PM.jpeg', subject: 'CLASS 8' },
                 { src: 'images/8th/WhatsApp%20Image%202026-10-30%20at%207.20.03%20PM%20(1).jpeg', subject: 'CLASS 8' }
             ],
-            'class-9': [],
+            // Class 9: "Claass 9.jpeg" (misspelled) is the class cover and comes
+            // first; the other photos are grouped by subject, with filename
+            // variants (Mathh/MAThh, Engglish/Englishh, Social/Sociall/
+            // socialll/socialllll/socialalallll/Sociallllllllllll, Sanskrittt)
+            // shown as their clean subject names.
+            'class-9': [
+                { src: 'images/9th/Claass%209.jpeg', subject: 'CLASS 9' },
+                { src: 'images/9th/Math.jpeg', subject: 'Math' },
+                { src: 'images/9th/Mathh%20(2).jpeg', subject: 'Math' },
+                { src: 'images/9th/MAThh.jpeg', subject: 'Math' },
+                { src: 'images/9th/Science.jpg', subject: 'Science' },
+                { src: 'images/9th/Social.jpeg', subject: 'Social' },
+                { src: 'images/9th/Sociall.jpeg', subject: 'Social' },
+                { src: 'images/9th/socialll.jpeg', subject: 'Social' },
+                { src: 'images/9th/socialllll.jpeg', subject: 'Social' },
+                { src: 'images/9th/socialalallll.jpeg', subject: 'Social' },
+                { src: 'images/9th/Sociallllllllllll.jpeg', subject: 'Social' },
+                { src: 'images/9th/Engglish.jpg', subject: 'English' },
+                { src: 'images/9th/Englishh.jpeg', subject: 'English' },
+                { src: 'images/9th/Telugu.jpeg', subject: 'Telugu' },
+                { src: 'images/9th/Hindi.jpeg', subject: 'Hindi' },
+                { src: 'images/9th/Sanskrit.jpeg', subject: 'Sanskrit' },
+                { src: 'images/9th/Sanskrit.jpg', subject: 'Sanskrit' },
+                { src: 'images/9th/Sanskrittt.jpeg', subject: 'Sanskrit' }
+            ],
             'class-10': [
                 { src: 'images/10th/math.jpeg', subject: 'Math' },
                 { src: 'images/10th/math%20(2).jpeg', subject: 'Math' },
