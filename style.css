@@ -1,6 +1,28 @@
 @charset "utf-8";
 /* CSS Document */
 
+/* ============================================================
+   HERO BRAND REVEAL — GLOW CONTROLS
+   Tune the reveal from here:
+   • --hero-glow-rgb: main neon glow colour as "r, g, b"
+   • --hero-glow-intensity: 1 = default, 0.5 = softer, 1.4 = stronger
+   • --hero-aberration: strength of the red / cyan split (1 = default)
+   • --hero-ink / --hero-ink-soft: KAUSHALYA white + DARSHINI grey
+   Light mode overrides the inks and tone down the glow further down.
+   ============================================================ */
+:root {
+	--hero-glow-rgb: 0, 255, 136;
+	--hero-glow-intensity: 1;
+	--hero-aberration: 1;
+	--hero-ca-red-rgb: 255, 42, 85;
+	--hero-ca-cyan-rgb: 34, 225, 255;
+	--hero-ink: #ffffff;
+	--hero-ink-soft: #c9ced6;
+	--hero-reveal-duration: 1500ms;
+	--hero-reveal-stagger: 64ms;
+	--hero-logo-duration: 1300ms;
+}
+
 * {
 	margin: 0;
 	padding: 0;
@@ -54,6 +76,16 @@
 	--glow-purple-strong: rgba(var(--accent-purple-rgb), 0.45);
 	--glow-purple-max: rgba(var(--accent-purple-rgb), 0.5);
 	--glow-teal: rgba(var(--accent-cyan-rgb), 0.25);
+
+	/* Animated glowing border shared by both credit cards: teal, cyan, blue
+	   and purple stops sweep around the card edge over a faint resting ring,
+	   with a soft outer halo around the card. */
+	--credit-ring-teal: rgba(0, 255, 136, 0.45);
+	--credit-ring-cyan: rgba(0, 255, 255, 0.6);
+	--credit-ring-blue: rgba(0, 168, 255, 0.55);
+	--credit-ring-purple: rgba(153, 69, 255, 0.62);
+	--credit-ring-rest: rgba(153, 69, 255, 0.16);
+	--credit-card-shadow: 0 0 20px rgba(0, 255, 255, 0.08), 0 0 12px rgba(153, 69, 255, 0.14);
 
 	/* Surface roles - one token per layer of the visual hierarchy:
 	   page wash, section bands, footer, menus, controls and states. */
@@ -286,7 +318,7 @@ body::after {
 	max-width: 1400px;
 	margin: 0 auto;
 	display: flex;
-	justify-content: space-between;
+	justify-content: flex-end;
 	align-items: center;
 	padding: 20px 30px;
 }
@@ -474,10 +506,11 @@ body::after {
 	min-height: 100vh;
 	min-height: 100svh;
 	display: flex;
+	flex-direction: column;
 	align-items: center;
-	justify-content: center;
+	justify-content: flex-start;
 	position: relative;
-	padding: 120px 20px 80px;
+	padding: 96px 20px 140px;
 	overflow: hidden;
 	background: radial-gradient(ellipse at center,
 			var(--hero-glow) 0%,
@@ -915,7 +948,7 @@ body::after {
 	position: relative;
 	overflow: hidden;
 	transition: all 0.3s ease;
-	box-shadow: var(--shadow-rest);
+	box-shadow: var(--credit-card-shadow);
 	/* Lets the secondary credit name size itself against this card's width */
 	container-type: inline-size;
 }
@@ -931,6 +964,52 @@ body::after {
 			transparent,
 			var(--accent-purple),
 			transparent);
+}
+
+/* Animated glowing border shared by BOTH credit cards: a rotating teal / cyan /
+   blue / purple gradient masked down to a 2px ring that follows the card's
+   rounded corners (never crosses the card interior). The angle is registered
+   below so only this small ring repaints; the sweep is paused off-screen and
+   for reduced-motion visitors. */
+.credit-card::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	padding: 2px;
+	background: linear-gradient(135deg,
+			var(--credit-ring-teal),
+			var(--credit-ring-cyan),
+			var(--credit-ring-blue),
+			var(--credit-ring-purple));
+	background: conic-gradient(from var(--credit-ring-angle, 0deg),
+			var(--credit-ring-rest) 0deg,
+			var(--credit-ring-rest) 115deg,
+			var(--credit-ring-teal) 160deg,
+			var(--credit-ring-cyan) 195deg,
+			var(--credit-ring-blue) 230deg,
+			var(--credit-ring-purple) 265deg,
+			var(--credit-ring-rest) 315deg,
+			var(--credit-ring-rest) 360deg);
+	-webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	mask-composite: exclude;
+	animation: creditRingSpin 7s linear infinite;
+	pointer-events: none;
+	z-index: 1;
+}
+
+@property --credit-ring-angle {
+	syntax: '<angle>';
+	inherits: false;
+	initial-value: 0deg;
+}
+
+@keyframes creditRingSpin {
+	to {
+		--credit-ring-angle: 360deg;
+	}
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1363,6 +1442,14 @@ html[data-theme="light"] {
 	--glow-purple-strong: rgba(var(--accent-purple-rgb), 0.3);
 	--glow-purple-max: rgba(var(--accent-purple-rgb), 0.32);
 	--glow-teal: rgba(var(--accent-cyan-rgb), 0.18);
+
+	/* Credit-card border glow, tuned for the cream surfaces */
+	--credit-ring-teal: rgba(14, 143, 126, 0.48);
+	--credit-ring-cyan: rgba(6, 120, 124, 0.62);
+	--credit-ring-blue: rgba(69, 104, 201, 0.52);
+	--credit-ring-purple: rgba(128, 81, 181, 0.6);
+	--credit-ring-rest: rgba(128, 81, 181, 0.18);
+	--credit-card-shadow: 0 6px 18px rgba(74, 66, 52, 0.06), 0 0 16px rgba(6, 120, 124, 0.1), 0 0 10px rgba(128, 81, 181, 0.1);
 
 	/* Header, menu panel and the theme toggle */
 	--header-rgb: 255, 252, 245;
@@ -1819,7 +1906,8 @@ html.theme-transition body *:not(.carousel-item) {
 /* Paused while the About/Credits section is off screen (set by JS) */
 .anim-paused .particle,
 .anim-paused .prism-line::before,
-.anim-paused .philosophy-headline {
+.anim-paused .philosophy-headline,
+.anim-paused .credit-card::after {
 	animation-play-state: paused;
 }
 
@@ -1831,7 +1919,8 @@ html.theme-transition body *:not(.carousel-item) {
 	.loader-glow,
 	.carousel-item .card::before,
 	.prism-line::before,
-	.philosophy-headline {
+	.philosophy-headline,
+	.credit-card::after {
 		animation: none;
 	}
 
@@ -2120,6 +2209,266 @@ body.viewer-open {
 	   instead of one very long column on the narrowest screens. */
 	.gallery-grid {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* ============================================================
+   HERO BRAND — CENTER-OUTWARD GLOW REVEAL
+   One unclipped container holds the PNG emblem + KAUSHALYA DARSHINI.
+   A single horizontally mirrored mask blooms from 50% to both edges.
+   No per-letter masks, no box-shadow, no clipped line boxes.
+   ============================================================ */
+.hero-brand {
+	--hb-rest-shadow:
+		calc(-1px * var(--hero-aberration)) 0 calc(8px * var(--hero-glow-intensity)) rgba(var(--hero-ca-red-rgb), calc(0.38 * var(--hero-glow-intensity))),
+		calc(1px * var(--hero-aberration)) 0 calc(8px * var(--hero-glow-intensity)) rgba(var(--hero-ca-cyan-rgb), calc(0.38 * var(--hero-glow-intensity))),
+		0 0 calc(12px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.5 * var(--hero-glow-intensity))),
+		0 0 calc(32px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.28 * var(--hero-glow-intensity)));
+	--hb-peak-shadow:
+		calc(-5px * var(--hero-aberration)) 0 calc(12px * var(--hero-glow-intensity)) rgba(var(--hero-ca-red-rgb), calc(0.92 * var(--hero-glow-intensity))),
+		calc(5px * var(--hero-aberration)) 0 calc(12px * var(--hero-glow-intensity)) rgba(var(--hero-ca-cyan-rgb), calc(0.92 * var(--hero-glow-intensity))),
+		calc(-10px * var(--hero-aberration)) 0 calc(26px * var(--hero-glow-intensity)) rgba(var(--hero-ca-red-rgb), calc(0.55 * var(--hero-glow-intensity))),
+		calc(10px * var(--hero-aberration)) 0 calc(26px * var(--hero-glow-intensity)) rgba(var(--hero-ca-cyan-rgb), calc(0.55 * var(--hero-glow-intensity))),
+		0 0 calc(16px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(1 * var(--hero-glow-intensity))),
+		0 0 calc(36px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.75 * var(--hero-glow-intensity))),
+		0 0 calc(54px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.42 * var(--hero-glow-intensity)));
+	--hb-logo-rest-filter:
+		blur(0px) brightness(1)
+		drop-shadow(calc(-2px * var(--hero-aberration)) 0 calc(9px * var(--hero-glow-intensity)) rgba(var(--hero-ca-red-rgb), calc(0.55 * var(--hero-glow-intensity))))
+		drop-shadow(calc(2px * var(--hero-aberration)) 0 calc(9px * var(--hero-glow-intensity)) rgba(var(--hero-ca-cyan-rgb), calc(0.55 * var(--hero-glow-intensity))))
+		drop-shadow(0 0 calc(14px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.6 * var(--hero-glow-intensity))))
+		drop-shadow(0 0 calc(34px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.32 * var(--hero-glow-intensity))));
+	--hb-logo-peak-filter:
+		blur(12px) brightness(1.45)
+		drop-shadow(calc(-7px * var(--hero-aberration)) 0 calc(14px * var(--hero-glow-intensity)) rgba(var(--hero-ca-red-rgb), calc(0.95 * var(--hero-glow-intensity))))
+		drop-shadow(calc(7px * var(--hero-aberration)) 0 calc(14px * var(--hero-glow-intensity)) rgba(var(--hero-ca-cyan-rgb), calc(0.95 * var(--hero-glow-intensity))))
+		drop-shadow(0 0 calc(18px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(1 * var(--hero-glow-intensity))))
+		drop-shadow(0 0 calc(38px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.7 * var(--hero-glow-intensity))))
+		drop-shadow(0 0 calc(52px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.42 * var(--hero-glow-intensity))));
+	position: relative;
+	z-index: 5;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	width: 100%;
+	max-width: 1260px;
+	margin: 8px auto 0;
+}
+
+/* Armed = hidden behind the loader, waiting for fonts + loader fade. */
+.hero-brand.is-armed .hero-brand__glow {
+	opacity: 0;
+}
+
+/* The single unified container: 60px / 80px breathing room for the bleed. */
+.hero-brand__glow {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(14px, 1.8vw, 26px);
+	max-width: 100%;
+	padding: 60px 80px;
+	overflow: visible;
+	opacity: 1;
+	/* Mirrored linear feather: transparent → opaque 25% → opaque 75% → transparent.
+	   At mask-size 200% 100% the opaque middle is exactly the full container width;
+	   growing 0% → 200% opens it symmetrically from 50% toward 0% and 100%. */
+	-webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 25%, #000 75%, rgba(0, 0, 0, 0) 100%);
+	mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 25%, #000 75%, rgba(0, 0, 0, 0) 100%);
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
+	-webkit-mask-position: center;
+	mask-position: center;
+	-webkit-mask-size: 200% 100%;
+	mask-size: 200% 100%;
+}
+
+.hero-brand.is-revealing .hero-brand__glow {
+	animation: hb-bloom var(--hb-mask-duration, 1032ms) linear both;
+}
+
+.hero-brand__logo {
+	display: block;
+	flex: none;
+	width: clamp(72px, 7.4vw, 108px);
+	height: auto;
+	aspect-ratio: 480 / 386;
+	object-fit: contain;
+	transform-origin: center center;
+	opacity: 1;
+	transform: scale(1);
+	/* PNG halo: drop-shadow follows the emblem's alpha silhouette, never box-shadow. */
+	filter: var(--hb-logo-rest-filter);
+	will-change: filter, transform, opacity;
+}
+
+.hero-brand.is-revealing .hero-brand__logo {
+	animation: hb-logo var(--hero-logo-duration) var(--hb-logo-delay, 512ms) both;
+}
+
+.hero-brand__title {
+	display: flex;
+	align-items: baseline;
+	gap: 0.28em;
+	margin: 0;
+	padding: 0;
+	font-family: 'Orbitron', 'Rajdhani', sans-serif;
+	font-size: clamp(24px, 4.72vw, 68px);
+	font-weight: 900;
+	line-height: 1;
+	letter-spacing: 0.02em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.hb-word {
+	display: inline-flex;
+	align-items: baseline;
+	white-space: nowrap;
+}
+
+.hb-char {
+	display: inline-block;
+	white-space: pre;
+	font-weight: var(--hb-rest-weight, 700);
+	color: var(--hero-ink);
+	opacity: 1;
+	filter: blur(0px) brightness(1);
+	text-shadow: var(--hb-rest-shadow);
+	will-change: font-weight, filter, opacity, text-shadow;
+}
+
+.hb-word--kaushalya .hb-char {
+	--hb-rest-weight: 700;
+	color: var(--hero-ink);
+}
+
+.hb-word--darshini .hb-char {
+	--hb-rest-weight: 300;
+	color: var(--hero-ink-soft);
+}
+
+.hero-brand.is-revealing .hb-char {
+	animation: hb-char var(--hero-reveal-duration) var(--hb-delay, 0ms) both;
+}
+
+@keyframes hb-bloom {
+	0% {
+		-webkit-mask-size: 0% 100%;
+		mask-size: 0% 100%;
+	}
+
+	100% {
+		-webkit-mask-size: 200% 100%;
+		mask-size: 200% 100%;
+	}
+}
+
+@keyframes hb-char {
+	0% {
+		font-weight: 900;
+		opacity: 0;
+		filter: blur(12px) brightness(1.5);
+		text-shadow: var(--hb-peak-shadow);
+		animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+
+	13% {
+		font-weight: 900;
+		opacity: 1;
+		filter: blur(10px) brightness(1.35);
+		text-shadow: var(--hb-peak-shadow);
+		animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+	}
+
+	100% {
+		font-weight: var(--hb-rest-weight);
+		opacity: 1;
+		filter: blur(0px) brightness(1);
+		text-shadow: var(--hb-rest-shadow);
+	}
+}
+
+@keyframes hb-logo {
+	0% {
+		opacity: 0;
+		transform: scale(1.08);
+		filter: var(--hb-logo-peak-filter);
+		animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+	}
+
+	13% {
+		opacity: 1;
+		transform: scale(1.06);
+		filter: var(--hb-logo-peak-filter);
+		animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
+	}
+
+	100% {
+		opacity: 1;
+		transform: scale(1);
+		filter: var(--hb-logo-rest-filter);
+	}
+}
+
+/* Keep spacing balanced between the brand, dots and carousel. */
+.hero .carousel-container {
+	margin-top: 6px;
+	flex: none;
+}
+
+/* ---------- Hero brand responsive ---------- */
+@media (max-width: 860px) {
+	.hero-brand {
+		margin-top: 2px;
+	}
+
+	.hero-brand__glow {
+		flex-direction: column;
+		gap: clamp(6px, 1.8vw, 12px);
+		padding: 46px clamp(18px, 6vw, 56px);
+	}
+
+	.hero-brand__logo {
+		width: clamp(62px, 12vw, 86px);
+	}
+
+	.hero-brand__title {
+		font-size: clamp(19px, 5.4vw, 44px);
+	}
+}
+
+@media (max-width: 768px) {
+	.hero {
+		padding: 100px 16px 140px;
+	}
+}
+
+@media (max-width: 430px) {
+	.hero {
+		padding: 92px 14px 130px;
+	}
+
+	.hero-brand__glow {
+		padding: 38px clamp(14px, 5.6vw, 26px);
+	}
+}
+
+/* Light theme: keep the two-tone brand readable on cream and calm the halo. */
+html[data-theme="light"] .hero-brand {
+	--hero-ink: #263238;
+	--hero-ink-soft: #5a6771;
+	--hero-glow-intensity: 0.55;
+	--hero-aberration: 0.65;
+}
+
+/* Reduced motion: the final frame is shown without any reveal animation. */
+@media (prefers-reduced-motion: reduce) {
+	.hero-brand:not(.is-revealing) .hero-brand__glow,
+	.hero-brand:not(.is-revealing) .hb-char,
+	.hero-brand:not(.is-revealing) .hero-brand__logo {
+		animation: none;
 	}
 }
 

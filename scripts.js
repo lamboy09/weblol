@@ -1815,3 +1815,125 @@
                 if (activeTab) selectClass(activeTab.dataset.classKey);
             }
         })();
+
+        /* ========== Hero brand reveal (logo + KAUSHALYA DARSHINI) ==========
+           Splits the title into letters, staggers them from the middle of the
+           wordmark outward (Math.abs(index - middleIndex)), and starts the
+           whole bloom once the Orbitron variable font is ready and the site
+           loader has begun to fade. */
+        (function initHeroBrandReveal() {
+            const brand = document.getElementById('heroBrand');
+            if (!brand) return;
+            const glow = document.getElementById('heroBrandGlow');
+            const logo = document.getElementById('heroBrandLogo');
+            const words = Array.from(brand.querySelectorAll('.hb-word'));
+            if (!glow || !logo || !words.length) return;
+
+            // Hide the resting frame immediately so nothing flashes behind the loader.
+            if (!REDUCED_MOTION) brand.classList.add('is-armed');
+
+            // 1. Split each word into individual character spans.
+            const letters = [];
+            words.forEach((wordEl) => {
+                const text = wordEl.dataset.text || wordEl.textContent.trim();
+                wordEl.textContent = '';
+                Array.from(text).forEach((ch) => {
+                    if (ch === ' ') return;
+                    const span = document.createElement('span');
+                    span.className = 'hb-char';
+                    span.textContent = ch;
+                    wordEl.appendChild(span);
+                    letters.push(span);
+                });
+            });
+            if (!letters.length) return;
+
+            // 2. Timing knobs live in the :root block at the top of style.css.
+            const rootStyle = getComputedStyle(document.documentElement);
+            const readMs = (name, fallback) => {
+                const n = parseFloat(rootStyle.getPropertyValue(name));
+                return Number.isFinite(n) && n > 0 ? n : fallback;
+            };
+            const stagger = readMs('--hero-reveal-stagger', 64);
+            const logoDuration = readMs('--hero-logo-duration', 1300);
+
+            // 3. Stagger by distance from the middle index: the two middle
+            //    letters lead, the outer letters (and logo) trail.
+            const middleIndex = (letters.length - 1) / 2;
+            let maxSteps = 0;
+            letters.forEach((span, index) => {
+                const steps = Math.abs(index - middleIndex);
+                maxSteps = Math.max(maxSteps, steps);
+                span.style.setProperty('--hb-delay', Math.round(steps * stagger) + 'ms');
+            });
+
+            // Logo + feathered mask trail the edge letters so all three stay in sync.
+            const edgeDelay = Math.round(maxSteps * stagger);
+            const maskDuration = edgeDelay + 520;
+            brand.style.setProperty('--hb-logo-delay', edgeDelay + 'ms');
+            brand.style.setProperty('--hb-mask-duration', maskDuration + 'ms');
+            brand.style.setProperty('--hero-logo-duration', logoDuration + 'ms');
+
+            // 4. Play.
+            let autoStarted = false;
+
+            function playReveal() {
+                brand.classList.remove('is-armed', 'is-revealing');
+                // Force a style flush so adding the class starts every animation cleanly.
+                void brand.offsetWidth;
+                brand.classList.add('is-revealing');
+            }
+
+            // 5. Wait for the variable font (2.5s fallback) and the loader fade.
+            const loader = document.getElementById('loader');
+            const fontReady = (document.fonts && document.fonts.load)
+                ? Promise.all([
+                    document.fonts.load('900 1em "Orbitron"'),
+                    document.fonts.load('700 1em "Orbitron"'),
+                    document.fonts.load('400 1em "Orbitron"')
+                ]).then(() => document.fonts.ready).catch(() => {})
+                : Promise.resolve();
+            const fontTimeout = new Promise((resolve) => setTimeout(resolve, 2500));
+            const fontsSettled = Promise.race([fontReady, fontTimeout]);
+
+            const loaderGone = () => {
+                if (!loader) return true;
+                if (loader.classList.contains('hidden')) return true;
+                const cs = getComputedStyle(loader);
+                return cs.display === 'none' || cs.visibility === 'hidden';
+            };
+
+            function startOnce() {
+                if (autoStarted) return;
+                autoStarted = true;
+                if (REDUCED_MOTION) {
+                    // Reduced motion: show the finished, crisp lockup immediately.
+                    brand.classList.remove('is-armed');
+                    return;
+                }
+                playReveal();
+            }
+
+            fontsSettled.then(() => {
+                if (REDUCED_MOTION) {
+                    startOnce();
+                    return;
+                }
+                if (loaderGone()) {
+                    // Loader already dismissed: start just after its 0.5s fade.
+                    setTimeout(startOnce, 320);
+                    return;
+                }
+                if (!loader) {
+                    setTimeout(startOnce, 220);
+                    return;
+                }
+                // The existing loader adds .hidden once it begins fading out.
+                const observer = new MutationObserver(() => {
+                    if (!loaderGone()) return;
+                    observer.disconnect();
+                    setTimeout(startOnce, 320);
+                });
+                observer.observe(loader, { attributes: true, attributeFilter: ['class', 'style'] });
+            });
+        })();
