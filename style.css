@@ -910,7 +910,7 @@ body::after {
 			var(--surface-b));
 	border: 1px solid var(--metal-dark);
 	border-radius: 15px;
-	padding: 50px 40px;
+	padding: 50px 24px;
 	text-align: center;
 	position: relative;
 	overflow: hidden;
@@ -973,7 +973,10 @@ body::after {
 }
 
 .credit-card.primary .credit-name {
-	font-size: 34px;
+	font-size: 28px;
+	/* Sized against the card's inner width so the full two-part name always
+	   fits on one line (desktop ~28px, scaling down proportionally on phones). */
+	font-size: clamp(13px, calc(7.55cqw - 1.95px), 34px);
 	background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-cyan) 60%, var(--accent-purple) 100%);
 	-webkit-background-clip: text;
 	-webkit-text-fill-color: transparent;
@@ -987,9 +990,9 @@ body::after {
 
 /* Photography credit */
 .credit-card.secondary .credit-name {
-	font-size: 30px;
-	/* Fills the card width while keeping a clear gap from the edges */
-	font-size: clamp(30px, 14cqw, 54px);
+	font-size: 28px;
+	/* Same fluid size as the developer name so both credit names match */
+	font-size: clamp(13px, calc(7.55cqw - 1.95px), 34px);
 	font-weight: 700;
 }
 
@@ -1702,10 +1705,6 @@ html.theme-transition body *:not(.carousel-item) {
 
 	.credit-name {
 		font-size: 20px;
-	}
-
-	.credit-card.primary .credit-name {
-		font-size: 22px;
 	}
 
 	.gallery-grid {
