@@ -116,15 +116,33 @@
 
         // Scroll to section function
         function scrollToSection(sectionId) {
+            if (window.KD_NAV) {
+                window.KD_NAV.navigateSection(sectionId);
+                return;
+            }
             const section = document.getElementById(sectionId);
             const header = document.getElementById('header');
-            if (section) {
-                const headerHeight = header.offsetHeight;
-                const targetPosition = section.offsetTop - headerHeight;
-                window.scrollTo({
-                    top: targetPosition,
-                    behavior: REDUCED_MOTION ? 'auto' : 'smooth'
-                });
+            const headerHeight = header ? header.offsetHeight : 0;
+            const targetPosition = section ? section.offsetTop - headerHeight : 0;
+            window.scrollTo({
+                top: Math.max(0, targetPosition),
+                behavior: REDUCED_MOTION ? 'auto' : 'smooth'
+            });
+        }
+
+        // Small global bridges to the in-app history controller at the end of
+        // this file. They exist before it boots so early handlers can call them.
+        function kdNavigateToSection(sectionId) {
+            if (window.KD_NAV) {
+                window.KD_NAV.navigateSection(sectionId);
+                return;
+            }
+            scrollToSection(sectionId);
+        }
+
+        function kdOnClassSelected(key, previousKey, changed) {
+            if (window.KD_NAV) {
+                window.KD_NAV.onClassSelected(key, previousKey, changed);
             }
         }
 
@@ -168,7 +186,7 @@
                 src: data.image,
                 subject: data.title
             }));
-            openImageViewer(viewerItems, index);
+            openImageViewer(viewerItems, index, { source: 'featured' });
         }
         const carousel = document.getElementById('carousel');
         const indicatorsContainer = document.getElementById('indicators');
@@ -739,6 +757,7 @@
         };
 
         const classOrder = ['class-3', 'class-4', 'class-5', 'class-6', 'class-7', 'class-8', 'class-9', 'class-10', 'class-it'];
+        let activeClassKey = 'class-10';
 
         // Subject tabs read differently for the IT gallery (a subject, not a
         // class year), so the label comes from this mapping.
@@ -761,14 +780,18 @@
                 tab.className = 'category-tab';
                 tab.dataset.classKey = key;
                 tab.textContent = classTabLabel(key);
-                tab.addEventListener('click', () => selectClass(key));
+                tab.addEventListener('click', () => selectClass(key, { pushHistory: true }));
                 classPicker.appendChild(tab);
             });
 
             selectClass('class-10');
         }
 
-        function selectClass(key) {
+        function selectClass(key, options) {
+            options = options || {};
+            const previousKey = activeClassKey;
+            const changed = previousKey !== key;
+
             document.querySelectorAll('.class-picker .category-tab').forEach(tab => {
                 tab.classList.toggle('active', tab.dataset.classKey === key);
             });
@@ -776,6 +799,8 @@
             if (caption) {
                 caption.textContent = classHeadingLabel(key);
             }
+
+            activeClassKey = key;
 
             const galleryGrid = document.getElementById('galleryGrid');
             const items = classesData[key] || [];
@@ -789,6 +814,7 @@
                     <span>Images will be added soon</span>
                 `;
                 galleryGrid.appendChild(emptyState);
+                if (options.pushHistory) kdOnClassSelected(key, previousKey, changed);
                 return;
             }
 
@@ -807,9 +833,15 @@
                     thumbImg.addEventListener('error', () => { thumbImg.src = item.src; }, { once: true });
                 }
                 // Click to expand in the image viewer
-                figure.addEventListener('click', () => openImageViewer(items, index));
+                figure.addEventListener('click', () => openImageViewer(items, index, {
+                    source: 'gallery',
+                    classKey: key,
+                    subject: item.subject
+                }));
                 galleryGrid.appendChild(figure);
             });
+
+            if (options.pushHistory) kdOnClassSelected(key, previousKey, changed);
         }
 
         initClassesGallery();
@@ -916,25 +948,20 @@
                 e.preventDefault();
                 const targetId = this.getAttribute('href').substring(1);
                 const targetSection = document.getElementById(targetId);
-                
-                if (targetSection) {
-                    const headerHeight = header.offsetHeight;
-                    const targetPosition = targetSection.offsetTop - headerHeight;
-                    const startY = window.scrollY;
-                    
-                    window.scrollTo({
-                        top: targetPosition,
-                        behavior: REDUCED_MOTION ? 'auto' : 'smooth'
-                    });
 
-                    // Fallback: if the smooth scroll never starts (suspended
-                    // rendering contexts), jump instantly so navigation always lands
-                    setTimeout(() => {
-                        if (Math.abs(window.scrollY - startY) < 0.5) {
-                            window.scrollTo(0, targetPosition);
-                        }
-                    }, 150);
-                    
+                if (targetSection) {
+                    // History-aware section navigation (pushes a real entry so
+                    // Back returns to the previous section / class state).
+                    if (window.KD_NAV) {
+                        window.KD_NAV.navigateSection(targetId);
+                    } else {
+                        const headerHeight = header.offsetHeight;
+                        window.scrollTo({
+                            top: Math.max(0, targetSection.offsetTop - headerHeight),
+                            behavior: REDUCED_MOTION ? 'auto' : 'smooth'
+                        });
+                    }
+
                     // Close mobile menu if open
                     closeMobileMenu();
                 }
@@ -1169,8 +1196,20 @@
             closeBtn: null,
             items: [],
             index: 0,
+            meta: null,
             open: false,
-            busy: false
+            busy: false,
+            closing: false,
+            timers: [],
+            // Hooks assigned by the in-app history controller below.
+            onOpen: null,
+            onRequestClose: null,
+            onStep: null,
+            onZoomChange: null,
+            isZoomed: null,
+            getZoom: null,
+            resetZoomAnimated: null,
+            applyZoom: null
         };
 
         const VIEWER_FADE_MS = 250;
@@ -1214,7 +1253,7 @@
             viewerState.nextBtn = overlay.querySelector('#viewerNext');
             viewerState.closeBtn = overlay.querySelector('#viewerClose');
 
-            viewerState.closeBtn.addEventListener('click', closeImageViewer);
+            viewerState.closeBtn.addEventListener('click', requestCloseImageViewer);
             viewerState.prevBtn.addEventListener('click', () => stepImageViewer(-1));
             viewerState.nextBtn.addEventListener('click', () => stepImageViewer(1));
 
@@ -1321,7 +1360,30 @@
                 } else {
                     zoomAt(clientX, clientY, DOUBLE_TAP_ZOOM);
                 }
+                notifyZoomChange();
             }
+
+            // Zoom state is shared with the history controller: zooming in adds
+            // a history layer, zooming back out manually removes it again.
+            function notifyZoomChange() {
+                if (viewerState.onZoomChange) {
+                    viewerState.onZoomChange(zoom.scale > 1.02, { scale: zoom.scale, x: zoom.x, y: zoom.y });
+                }
+            }
+
+            viewerState.isZoomed = function () { return zoom.scale > 1.02; };
+            viewerState.getZoom = function () { return { scale: zoom.scale, x: zoom.x, y: zoom.y }; };
+            viewerState.resetZoomAnimated = function () { resetZoom(true); };
+            viewerState.applyZoom = function (payload) {
+                if (!payload) return;
+                zoom.scale = Math.min(MAX_ZOOM, Math.max(1, Number(payload.scale) || 1));
+                zoom.x = Number(payload.x) || 0;
+                zoom.y = Number(payload.y) || 0;
+                zoom.mode = null;
+                zoom.mouse = null;
+                clampZoomPan();
+                applyZoomTransform(true);
+            };
 
             stage.addEventListener('touchstart', (e) => {
                 if (!viewerState.open) return;
@@ -1432,6 +1494,7 @@
                         clampZoomPan();
                         applyZoomTransform(true);
                     }
+                    notifyZoomChange();
                     return;
                 }
 
@@ -1456,6 +1519,7 @@
                         clampZoomPan();
                         applyZoomTransform(true);
                     }
+                    notifyZoomChange();
                     return;
                 }
 
@@ -1491,6 +1555,7 @@
                     clampZoomPan();
                     applyZoomTransform(true);
                 }
+                notifyZoomChange();
             }, { passive: true });
 
             // Desktop: double-click toggles zoom; dragging pans a zoomed photo.
@@ -1656,14 +1721,39 @@
             }
         }
 
-        function openImageViewer(items, index) {
-            if (viewerState.open || viewerState.busy) return;
+        function clearViewerTimers() {
+            viewerState.timers.forEach(clearTimeout);
+            viewerState.timers = [];
+        }
+
+        function openImageViewer(items, index, meta) {
             if (!items || !items.length) return;
+            if (viewerState.open && !viewerState.closing) return;
 
             ensureImageViewer();
+
+            // If a close animation is still running (for example Forward was
+            // pressed quickly), cancel it and reopen cleanly.
+            if (viewerState.closing || viewerState.busy) {
+                clearViewerTimers();
+                viewerState.closing = false;
+                viewerState.busy = false;
+                viewerState.open = false;
+                viewerState.overlay.classList.remove('open', 'in');
+                document.body.classList.remove('viewer-open');
+                const previousImg = viewerState.img;
+                previousImg.removeAttribute('src');
+                previousImg.style.transform = '';
+                previousImg.style.opacity = '';
+                if (viewerState.resetZoom) viewerState.resetZoom();
+            }
+
             viewerState.items = items;
+            viewerState.index = index;
+            viewerState.meta = meta || null;
             viewerState.open = true;
             viewerState.busy = true;
+            viewerState.closing = false;
 
             document.body.classList.add('viewer-open');
             // Suspend the featured carousel's automatic advancement behind the
@@ -1672,26 +1762,35 @@
             viewerState.overlay.classList.add('open');
             showViewerImage(index, true);
 
-            setTimeout(() => {
-                viewerState.overlay.classList.add('in');
-            }, 40);
+            // Record the viewer layer in browser history (unless we are
+            // restoring a state that was popped/forwarded to).
+            if (viewerState.onOpen) viewerState.onOpen(viewerState.meta, index);
 
-            setTimeout(() => { viewerState.busy = false; }, VIEWER_FADE_MS + 60);
+            viewerState.timers.push(setTimeout(() => {
+                viewerState.overlay.classList.add('in');
+            }, 40));
+
+            viewerState.timers.push(setTimeout(() => { viewerState.busy = false; }, VIEWER_FADE_MS + 60));
             viewerState.closeBtn.focus({ preventScroll: true });
         }
 
         function closeImageViewer() {
-            if (!viewerState.open || viewerState.busy) return;
+            if (!viewerState.open || viewerState.closing) return;
+            viewerState.closing = true;
             viewerState.busy = true;
+            clearViewerTimers();
 
             const img = viewerState.img;
             const shrinkBack = () => {
                 viewerState.overlay.classList.remove('in');
-                setTimeout(() => {
+                viewerState.timers.push(setTimeout(() => {
                     viewerState.overlay.classList.remove('open');
                     document.body.classList.remove('viewer-open');
                     viewerState.open = false;
                     viewerState.busy = false;
+                    viewerState.closing = false;
+                    viewerState.meta = null;
+                    clearViewerTimers();
                     img.removeAttribute('src');
                     img.style.transform = '';
                     img.style.opacity = '';
@@ -1700,7 +1799,7 @@
                     // Resume automatic advancement, re-anchored from the close
                     // moment, without touching the slide the user left on.
                     startAutoRotate();
-                }, REDUCED_MOTION ? 0 : VIEWER_FADE_MS + 40);
+                }, REDUCED_MOTION ? 0 : VIEWER_FADE_MS + 40));
             };
 
             if (REDUCED_MOTION) {
@@ -1721,7 +1820,16 @@
             } else {
                 img.style.opacity = '0';
             }
-            setTimeout(shrinkBack, VIEWER_ZOOM_MS);
+            viewerState.timers.push(setTimeout(shrinkBack, VIEWER_ZOOM_MS));
+        }
+
+        // Close button / Escape. When the viewer is represented in history the
+        // history controller navigates Back so the stack and the UI stay in sync;
+        // otherwise close directly.
+        function requestCloseImageViewer() {
+            if (!viewerState.open || viewerState.closing) return;
+            if (viewerState.onRequestClose && viewerState.onRequestClose()) return;
+            closeImageViewer();
         }
 
         function stepImageViewer(offset) {
@@ -1730,6 +1838,7 @@
             if (count < 2) return;
             viewerState.index = (viewerState.index + offset + count) % count;
             showViewerImage(viewerState.index, false);
+            if (viewerState.onStep) viewerState.onStep(viewerState.index);
         }
 
         // Keyboard controls for the viewer (the carousel skips keys while
@@ -1738,7 +1847,7 @@
             if (!viewerState.open) return;
             if (e.key === 'Escape') {
                 e.preventDefault();
-                closeImageViewer();
+                requestCloseImageViewer();
             } else if (e.key === 'ArrowRight') {
                 e.preventDefault();
                 stepImageViewer(1);
@@ -1936,4 +2045,617 @@
                 });
                 observer.observe(loader, { attributes: true, attributeFilter: ['class', 'style'] });
             });
+        })();
+
+        /* ========== Scroll-linked brand docking ==========
+           The hero brand fades/scales out and the compact brand link in the
+           left navbar slot fades in once the brand has mostly scrolled under
+           the sticky header (about 20% still peeking, the same point on every
+           screen size). Scrolling back above that same line reverses it.
+
+           Why this is scroll-position driven instead of an IntersectionObserver
+           on .hero-brand: docking applies scale/translate to .hero-brand itself,
+           which changed the observed geometry and made the observer undo at a
+           different scroll position than it docked (worse on mobile with its
+           taller stacked lockup). Measuring the brand's natural layout box and
+           comparing it with scrollY keeps both directions symmetrical, cheap and
+           flicker-free. */
+        (function initBrandDock() {
+            const header = document.getElementById('header');
+            const heroBrand = document.getElementById('heroBrand');
+            const navBrand = document.getElementById('navBrand');
+            if (!header || !heroBrand || !navBrand) return;
+
+            const PEEK_RATIO = 0.2; // dock once only 20% of the lockup is left below the header
+            const HYSTERESIS = 4;   // px buffer around the line prevents boundary flicker
+            let docked = false;
+            let dockY = Infinity;
+
+            function setDocked(next) {
+                next = !!next;
+                if (next === docked) return;
+                docked = next;
+                header.classList.toggle('brand-docked', docked);
+                heroBrand.classList.toggle('is-docked', docked);
+                navBrand.setAttribute('aria-hidden', docked ? 'false' : 'true');
+                if (docked) {
+                    navBrand.removeAttribute('tabindex');
+                } else {
+                    navBrand.setAttribute('tabindex', '-1');
+                }
+            }
+
+            // Natural document offset (offsetTop chain ignores CSS transforms,
+            // so reading it is unaffected by the .is-docked scale/translate).
+            function docTop(el) {
+                let y = 0;
+                while (el) {
+                    y += el.offsetTop;
+                    el = el.offsetParent;
+                }
+                return y;
+            }
+
+            function measure() {
+                const headerH = header.offsetHeight || 0;
+                const brandH = heroBrand.offsetHeight || 0;
+                const brandBottom = docTop(heroBrand) + brandH;
+                dockY = Math.max(0, brandBottom - headerH - brandH * PEEK_RATIO);
+                applyDock(window.scrollY || window.pageYOffset || 0);
+            }
+
+            function applyDock(y) {
+                const atTop = y <= 2;
+                // Same line for down and up (apart from a tiny hysteresis px buffer).
+                const shouldDock = !atTop && (
+                    docked ? y >= dockY - HYSTERESIS : y >= dockY + HYSTERESIS
+                );
+                setDocked(shouldDock);
+            }
+
+            // One rAF-throttled, passive scroll listener for the dock state.
+            let ticking = false;
+            window.addEventListener('scroll', () => {
+                if (ticking) return;
+                ticking = true;
+                requestAnimationFrame(() => {
+                    ticking = false;
+                    applyDock(window.scrollY || window.pageYOffset || 0);
+                });
+            }, { passive: true });
+
+            // Re-measure when responsive layout or web fonts can change the
+            // header / lockup height (mobile address-bar resize included).
+            let resizeTimer = 0;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(measure, 120);
+            });
+            window.addEventListener('load', measure);
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(measure).catch(() => {});
+            }
+            if ('ResizeObserver' in window) {
+                const sizeObserver = new ResizeObserver(measure);
+                sizeObserver.observe(header);
+                sizeObserver.observe(heroBrand);
+            }
+
+            measure();
+
+            navBrand.addEventListener('click', (event) => {
+                const page = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
+                const onHomePage = page === '' || page === 'index.html';
+                if (!onHomePage) return; // subpage: let index.html#home load normally
+
+                event.preventDefault();
+                if (document.getElementById('navMenu')?.classList.contains('active')) {
+                    document.getElementById('menuToggle')?.click();
+                }
+                // History-aware Home navigation: pushes a Home entry when the
+                // visitor is on a class/gallery/other section, and smooth-scrolls
+                // to the top without duplicating history when already home.
+                kdNavigateToSection('home');
+            });
+        })();
+
+        /* ========== In-app browser history (Back / Forward layers) ==========
+           Stack created as the visitor drills down:
+             Home -> Classes section -> Class page -> Subject gallery (when
+             present) -> Image viewer -> Zoom
+           Every layer is a real history entry. popstate restores the matching
+           UI, so Android / iOS / desktop Back closes one layer at a time
+           instead of leaving the site. A single guard entry on the initial
+           Home page keeps an accidental first Back from exiting the site. */
+        (function initKdHistory() {
+            if (!window.history || !history.pushState) return;
+            if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+            const baseHref = window.location.pathname + window.location.search;
+            const baseHomeState = { kd: true, view: 'home', base: true };
+            const CLASS_FALLBACK = 'class-10';
+
+            let applying = false;
+            let toastEl = null;
+            let toastTimer = 0;
+
+            /* ---------- URLs ---------- */
+            function encodeSeg(value) {
+                return encodeURIComponent(String(value == null ? '' : value));
+            }
+
+            function urlForState(state) {
+                if (!state) return baseHref;
+                if (state.view === 'classes') return baseHref + '#classes';
+                if (state.view === 'class') return baseHref + '#classes/' + encodeSeg(state.classKey);
+                if (state.view === 'subject') {
+                    return baseHref + '#classes/' + encodeSeg(state.classKey) + '/subject/' + encodeSeg(state.subject || '');
+                }
+                if (state.view === 'viewer' || state.view === 'zoom') {
+                    const photo = Number(state.index || 0) + 1;
+                    if (state.source === 'featured') return baseHref + '#home/photo/' + photo;
+                    if (state.source === 'subject' && state.subject) {
+                        return baseHref + '#classes/' + encodeSeg(state.classKey) + '/subject/' + encodeSeg(state.subject) + '/photo/' + photo;
+                    }
+                    return baseHref + '#classes/' + encodeSeg(state.classKey) + '/photo/' + photo;
+                }
+                if (state.view === 'section' && state.section === 'about') return baseHref + '#about';
+                if (state.view === 'section' && state.section === 'home') return baseHref + '#home';
+                return baseHref;
+            }
+
+            function hashOf(url) {
+                const i = String(url).indexOf('#');
+                return i >= 0 ? String(url).slice(i) : '';
+            }
+
+            function safePush(state, url) {
+                const target = url || urlForState(state);
+                try {
+                    history.pushState(state, '', target);
+                } catch (err) {
+                    try { history.pushState(state, '', hashOf(target) || baseHref); } catch (e) { /* history unavailable */ }
+                }
+            }
+
+            function safeReplace(state, url) {
+                const target = url || urlForState(state);
+                try {
+                    history.replaceState(state, '', target);
+                } catch (err) {
+                    try { history.replaceState(state, '', hashOf(target) || baseHref); } catch (e) { /* history unavailable */ }
+                }
+            }
+
+            function currentState() {
+                const s = history.state;
+                return (s && s.kd) ? s : null;
+            }
+
+            function isHomeState(state) {
+                return !!state && (state.view === 'home' || (state.view === 'section' && state.section === 'home'));
+            }
+
+            /* ---------- Scrolling ---------- */
+            function headerHeight() {
+                const header = document.getElementById('header');
+                return header ? header.offsetHeight : 0;
+            }
+
+            function targetY(sectionId) {
+                if (!sectionId || sectionId === 'home') return 0;
+                const section = document.getElementById(sectionId);
+                if (!section) return 0;
+                const top = section.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0);
+                return Math.max(0, top - headerHeight());
+            }
+
+            function jumpTo(sectionId) {
+                window.scrollTo(0, targetY(sectionId));
+                if (typeof updateActiveNav === 'function') updateActiveNav();
+            }
+
+            function smoothTo(sectionId) {
+                window.scrollTo({
+                    top: targetY(sectionId),
+                    behavior: REDUCED_MOTION ? 'auto' : 'smooth'
+                });
+            }
+
+            // True while the Classes section top is parked just under the sticky
+            // header (visitor is already looking at the gallery area).
+            function nearClassesTop() {
+                const classes = document.getElementById('classes');
+                if (!classes) return false;
+                const top = classes.getBoundingClientRect().top;
+                return top <= headerHeight() + 24 && top >= headerHeight() - 160;
+            }
+
+            /* ---------- Exit guard toast ---------- */
+            function showExitToast() {
+                if (!toastEl) {
+                    toastEl = document.createElement('div');
+                    toastEl.className = 'kd-history-toast';
+                    toastEl.setAttribute('role', 'status');
+                    toastEl.setAttribute('aria-live', 'polite');
+                    toastEl.textContent = 'Press Back again to exit';
+                    document.body.appendChild(toastEl);
+                }
+                toastEl.classList.add('show');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+            }
+
+            /* ---------- Layer helpers ---------- */
+            function classState(key) {
+                return { kd: true, view: 'class', classKey: key || CLASS_FALLBACK };
+            }
+
+            function classesState(key) {
+                return { kd: true, view: 'classes', section: 'classes', classKey: key || CLASS_FALLBACK };
+            }
+
+            function viewerStateFromRoute(state) {
+                return Object.assign({ kd: true, view: 'viewer' }, state);
+            }
+
+            function ensureClassView(state) {
+                const key = (state && state.classKey) || activeClassKey;
+                if (activeClassKey !== key) selectClass(key);
+                return key;
+            }
+
+            function featuredItems() {
+                return portfolioData.map(data => ({ src: data.image, subject: data.title }));
+            }
+
+            function openViewerFromHistoryState(state) {
+                let items;
+                let meta;
+                let index = Math.max(0, Number(state.index) || 0);
+
+                if (state.source === 'featured') {
+                    items = featuredItems();
+                    meta = { source: 'featured' };
+                } else {
+                    const key = state.classKey || activeClassKey;
+                    items = classesData[key] || [];
+                    meta = {
+                        source: state.source === 'subject' ? 'subject' : 'gallery',
+                        classKey: key,
+                        subject: state.subject || null
+                    };
+                }
+
+                if (!items.length) return false;
+                index = Math.min(index, items.length - 1);
+                openImageViewer(items, index, meta);
+                return true;
+            }
+
+            /* ---------- Restore a history state (Back / Forward / initial) ---------- */
+            function applyHistoryState(target, opts) {
+                opts = opts || {};
+                const state = (target && target.kd) ? target : baseHomeState;
+                const targetIsViewer = state.view === 'viewer' || state.view === 'zoom';
+                const viewerActive = viewerState.open && !viewerState.closing;
+                // Closing the viewer must keep the exact gallery scroll position.
+                // Coming from Home/About/another section scrolls Classes back into view.
+                const cameFromViewer = !targetIsViewer && viewerActive;
+
+                applying = true;
+                try {
+                    if (!targetIsViewer && viewerActive) {
+                        // Let the viewer capture its thumbnail rect before any
+                        // gallery re-render happens underneath.
+                        closeImageViewer();
+                    }
+
+                    if (targetIsViewer) {
+                        if (state.source !== 'featured') {
+                            const key = state.classKey || activeClassKey;
+                            if (activeClassKey !== key) selectClass(key);
+                        }
+
+                        if (opts.initial && state.source !== 'featured') jumpTo('classes');
+
+                        if (viewerActive) {
+                            if (state.view === 'viewer') {
+                                // Back out of the zoom layer: reset zoom, keep the viewer open.
+                                if (viewerState.isZoomed && viewerState.isZoomed() && viewerState.resetZoomAnimated) {
+                                    viewerState.resetZoomAnimated();
+                                }
+                            } else if (state.view === 'zoom' && state.zoom && viewerState.applyZoom) {
+                                // Forward back into the zoom layer.
+                                viewerState.applyZoom(state.zoom);
+                            }
+                        } else {
+                            openViewerFromHistoryState(state);
+                        }
+                    } else if (state.view === 'classes') {
+                        ensureClassView(state);
+                        jumpTo('classes');
+                    } else if (state.view === 'class') {
+                        ensureClassView(state);
+                        if (opts.initial || (!cameFromViewer && !nearClassesTop())) jumpTo('classes');
+                    } else if (state.view === 'subject') {
+                        ensureClassView(state);
+                        // Optional subject-gallery layer (used when a subject view
+                        // exists); falls back to the class gallery above.
+                        if (typeof window.kdShowSubjectGallery === 'function') {
+                            window.kdShowSubjectGallery(state.classKey, state.subject);
+                        }
+                        if (opts.initial || (!cameFromViewer && !nearClassesTop())) jumpTo('classes');
+                    } else if (state.view === 'section' && state.section === 'about') {
+                        jumpTo('about');
+                    } else {
+                        // Home variants: base (bottom of stack), guard, or #home.
+                        jumpTo('home');
+                    }
+                } finally {
+                    applying = false;
+                }
+
+                // Reaching the bottom base Home pops the guard entry. Warn that
+                // the next Back will actually leave the site.
+                if (opts.pop && state.base) showExitToast();
+
+                setTimeout(() => {
+                    if (typeof updateActiveNav === 'function') updateActiveNav();
+                }, 0);
+            }
+
+            /* ---------- Push layers from UI actions ---------- */
+            function onClassSelected(key, previousKey, changed) {
+                if (applying || !changed) return;
+                const cur = currentState();
+                if (cur && (cur.view === 'viewer' || cur.view === 'zoom')) return;
+
+                const nextClass = classState(key);
+                const nextUrl = urlForState(nextClass);
+
+                if (cur && (cur.view === 'classes' || cur.view === 'class' || cur.view === 'subject')) {
+                    safePush(nextClass, nextUrl);
+                } else {
+                    // Manual scroll into Classes then tapping a tab: create the
+                    // missing parent Classes entry so Back returns there first.
+                    safePush(classesState(previousKey || CLASS_FALLBACK), baseHref + '#classes');
+                    safePush(nextClass, nextUrl);
+                }
+            }
+
+            function navigateSection(sectionId) {
+                if (viewerState.open) return;
+                const id = (sectionId === 'classes' || sectionId === 'about') ? sectionId : 'home';
+                const cur = currentState();
+
+                if (id === 'home') {
+                    if (cur && isHomeState(cur)) {
+                        smoothTo('home');
+                        return;
+                    }
+                    const next = { kd: true, view: 'section', section: 'home' };
+                    safePush(next, baseHref + '#home');
+                    smoothTo('home');
+                    return;
+                }
+
+                if (id === 'about') {
+                    if (!(cur && cur.view === 'section' && cur.section === 'about')) {
+                        const next = { kd: true, view: 'section', section: 'about' };
+                        safePush(next, baseHref + '#about');
+                    }
+                    smoothTo('about');
+                    return;
+                }
+
+                // Classes section
+                const nextClasses = classesState(activeClassKey);
+                if (cur && cur.view === 'classes') {
+                    if (cur.classKey !== activeClassKey) safeReplace(nextClasses, baseHref + '#classes');
+                } else if (cur && (cur.view === 'class' || cur.view === 'subject')) {
+                    // The Classes nav is the parent of a class page: collapse this
+                    // step instead of leaving a visually identical duplicate entry.
+                    safeReplace(nextClasses, baseHref + '#classes');
+                } else {
+                    safePush(nextClasses, baseHref + '#classes');
+                }
+                smoothTo('classes');
+            }
+
+            /* ---------- Viewer / zoom hooks ---------- */
+            viewerState.onOpen = function onViewerOpen(meta, index) {
+                if (applying) return;
+                const cur = currentState();
+                const source = (meta && meta.source) || 'gallery';
+                const classKey = (meta && meta.classKey) || activeClassKey;
+                const subject = (meta && meta.subject) || null;
+
+                if (source !== 'featured') {
+                    const nextClass = classState(classKey);
+                    const classUrl = urlForState(nextClass);
+
+                    if (!cur || cur.view === 'home' || (cur.view === 'section')) {
+                        safePush(classesState(activeClassKey), baseHref + '#classes');
+                        safePush(nextClass, classUrl);
+                    } else if (cur.view === 'classes') {
+                        safePush(nextClass, classUrl);
+                    } else if (cur.view === 'class' && cur.classKey !== classKey) {
+                        safePush(nextClass, classUrl);
+                    } else if (cur.view === 'subject' && cur.classKey !== classKey) {
+                        safePush(classesState(activeClassKey), baseHref + '#classes');
+                        safePush(nextClass, classUrl);
+                    }
+                }
+
+                const nextViewer = {
+                    kd: true,
+                    view: 'viewer',
+                    source: source === 'featured' ? 'featured' : (source === 'subject' ? 'subject' : 'gallery'),
+                    classKey: source === 'featured' ? null : classKey,
+                    subject: source === 'featured' ? null : subject,
+                    index: Number(index) || 0
+                };
+                safePush(nextViewer, urlForState(nextViewer));
+            };
+
+            viewerState.onStep = function onViewerStep(index) {
+                if (applying) return;
+                const cur = history.state;
+                if (!cur || !cur.kd || (cur.view !== 'viewer' && cur.view !== 'zoom')) return;
+                const currentItem = viewerState.items[Number(index) || 0];
+                const next = Object.assign({}, cur, {
+                    index: Number(index) || 0,
+                    subject: cur.source === 'featured' ? null : (currentItem ? currentItem.subject : cur.subject)
+                });
+                // Replace, never push: swiping between photos is not a new layer.
+                safeReplace(next, urlForState(next));
+            };
+
+            viewerState.onRequestClose = function onViewerCloseRequest() {
+                if (applying) return false;
+                const cur = currentState();
+                if (cur && (cur.view === 'viewer' || cur.view === 'zoom')) {
+                    // Zoom layer + viewer layer both need to be popped so the
+                    // close button / Escape leave history in the gallery state.
+                    history.go(cur.view === 'zoom' ? -2 : -1);
+                    return true;
+                }
+                return false;
+            };
+
+            viewerState.onZoomChange = function onViewerZoomChange(zoomed, payload) {
+                if (applying || !viewerState.open) return;
+                const cur = currentState();
+                if (!cur || (cur.view !== 'viewer' && cur.view !== 'zoom')) return;
+
+                if (zoomed) {
+                    if (cur.view === 'viewer') {
+                        const next = Object.assign({}, cur, { view: 'zoom', zoom: payload });
+                        safePush(next, urlForState(next));
+                    } else {
+                        const next = Object.assign({}, cur, { zoom: payload });
+                        safeReplace(next, urlForState(next));
+                    }
+                } else if (cur.view === 'zoom') {
+                    // Manual zoom-out (double-tap / pinch out) removes the zoom layer.
+                    history.back();
+                }
+            };
+
+            /* ---------- Browser Back / Forward ---------- */
+            window.addEventListener('popstate', (event) => {
+                const state = event.state;
+                if (!state || !state.kd) {
+                    applyHistoryState(baseHomeState, { pop: true });
+                    return;
+                }
+                applyHistoryState(state, { pop: true });
+            });
+
+            /* ---------- Initial URL parsing (deep links / refresh / share) ---------- */
+            function parseRoute() {
+                const rawHash = (window.location.hash || '').replace(/^#\/?/, '');
+                if (!rawHash) return { kind: 'home' };
+
+                const seg = rawHash.split('/').map(part => {
+                    try { return decodeURIComponent(part); } catch (err) { return part; }
+                });
+                const first = seg[0];
+
+                if (first === 'home') {
+                    if (seg[1] === 'photo' && seg[2]) {
+                        const index = Math.max(0, (parseInt(seg[2], 10) || 1) - 1);
+                        return { kind: 'viewer', state: { kd: true, view: 'viewer', source: 'featured', index: index } };
+                    }
+                    return { kind: 'home-section' };
+                }
+
+                if (first === 'about') return { kind: 'about' };
+
+                if (first === 'classes') {
+                    if (!seg[1]) return { kind: 'classes' };
+                    const classKey = seg[1];
+                    if (!classesData[classKey]) return { kind: 'classes' };
+
+                    if (seg[2] === 'photo' && seg[3]) {
+                        const index = Math.max(0, (parseInt(seg[3], 10) || 1) - 1);
+                        return { kind: 'viewer', state: { kd: true, view: 'viewer', source: 'gallery', classKey: classKey, subject: null, index: index } };
+                    }
+
+                    if (seg[2] === 'subject' && seg[3]) {
+                        const subject = seg[3];
+                        if (seg[4] === 'photo' && seg[5]) {
+                            const index = Math.max(0, (parseInt(seg[5], 10) || 1) - 1);
+                            return { kind: 'viewer', state: { kd: true, view: 'viewer', source: 'subject', classKey: classKey, subject: subject, index: index } };
+                        }
+                        return { kind: 'subject', state: { kd: true, view: 'subject', classKey: classKey, subject: subject } };
+                    }
+
+                    return { kind: 'class', state: { kd: true, view: 'class', classKey: classKey } };
+                }
+
+                return { kind: 'home' };
+            }
+
+            function bootHistory() {
+                const route = parseRoute();
+                let initialApply = null;
+
+                // Always begin from a clean Home entry (strip the deep-link hash
+                // without leaving the page); the layers below are then layered
+                // on top so Back always follows the hierarchy.
+                safeReplace(baseHomeState, baseHref);
+
+                if (route.kind === 'home') {
+                    const guard = { kd: true, view: 'home', guard: true };
+                    safePush(guard, baseHref);
+                    initialApply = guard;
+                } else if (route.kind === 'home-section') {
+                    const st = { kd: true, view: 'section', section: 'home' };
+                    safePush(st, baseHref + '#home');
+                    initialApply = st;
+                } else if (route.kind === 'about') {
+                    const st = { kd: true, view: 'section', section: 'about' };
+                    safePush(st, baseHref + '#about');
+                    initialApply = st;
+                } else if (route.kind === 'classes') {
+                    const st = classesState(CLASS_FALLBACK);
+                    safePush(st, baseHref + '#classes');
+                    initialApply = st;
+                } else if (route.kind === 'class') {
+                    safePush(classesState(CLASS_FALLBACK), baseHref + '#classes');
+                    safePush(route.state, urlForState(route.state));
+                    initialApply = route.state;
+                } else if (route.kind === 'subject') {
+                    const key = route.state.classKey || CLASS_FALLBACK;
+                    safePush(classesState(CLASS_FALLBACK), baseHref + '#classes');
+                    safePush(classState(key), baseHref + '#classes/' + encodeSeg(key));
+                    safePush(route.state, urlForState(route.state));
+                    initialApply = route.state;
+                } else if (route.kind === 'viewer') {
+                    const st = viewerStateFromRoute(route.state);
+                    if (st.source === 'featured') {
+                        safePush(st, urlForState(st));
+                    } else {
+                        const key = st.classKey || CLASS_FALLBACK;
+                        safePush(classesState(CLASS_FALLBACK), baseHref + '#classes');
+                        safePush(classState(key), baseHref + '#classes/' + encodeSeg(key));
+                        safePush(st, urlForState(st));
+                    }
+                    initialApply = st;
+                }
+
+                applyHistoryState(initialApply || baseHomeState, { initial: true });
+            }
+
+            window.KD_NAV = {
+                navigateSection: navigateSection,
+                onClassSelected: onClassSelected
+            };
+            // Carousel "Explore" buttons call scrollToSection('classes') inline;
+            // route those through the history-aware navigation too.
+            window.scrollToSection = kdNavigateToSection;
+
+            bootHistory();
         })();
