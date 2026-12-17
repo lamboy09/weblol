@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="obsidian">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#141513">
+    <title>KAUSHALYA DARSHINI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400..700&family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="theme-switcher.css">
+    <link rel="stylesheet" href="style-obsidian.css">
+</head>
+<body>
+    <canvas id="obsidianParticles" class="obsidian-particles" aria-hidden="true"></canvas>
+
+    <!-- Loading Screen -->
+    <div class="loader" id="loader">
+        <div class="loader-content">
+            <div class="loader-logo">
+                <span class="loader-glow"></span>
+                <span class="loader-ring loader-ring-1"></span>
+                <span class="loader-ring loader-ring-2"></span>
+                <img src="images/logo.png" alt="KAUSHALYA DARSHINI logo" class="loader-logo-img">
+            </div>
+            <p class="loader-tagline">Unveiling Memories&hellip;</p>
+        </div>
+    </div>
+
+    <!-- Navigation Header -->
+    <header class="header" id="header">
+        <nav class="nav-container">
+            <a class="nav-brand" id="navBrand" href="obsidian.html#home" aria-label="Kaushalya Darshini — back to top" aria-hidden="true" tabindex="-1">
+                <img src="images/logo.png" alt="" class="nav-brand__logo" width="480" height="386">
+                <span class="nav-brand__text" aria-hidden="true">
+                    <span class="nav-brand__first">KAUSHALYA</span>
+                    <span class="nav-brand__last">DARSHINI</span>
+                </span>
+            </a>
+
+            <div class="nav-actions">
+                <ul class="nav-menu" id="navMenu">
+                    <li><a href="#home" class="nav-link active">Home</a></li>
+                    <li><a href="#classes" class="nav-link">Classes</a></li>
+                    <li><a href="#about" class="nav-link">About</a></li>
+                    <li class="mobile-themes" aria-label="Themes">
+                        <span class="mobile-themes__label">Themes</span>
+                    <a href="index.html" class="theme-link"><span class="theme-swatch theme-swatch--heritage" aria-hidden="true"></span>Heritage Light</a>
+                    <a href="obsidian.html" class="theme-link active" aria-current="page"><span class="theme-swatch theme-swatch--obsidian" aria-hidden="true"></span>Obsidian Dark</a>
+                    <a href="classic.html" class="theme-link"><span class="theme-swatch theme-swatch--classic" aria-hidden="true"></span>Classic</a>
+                    </li>
+                </ul>
+
+                <div class="theme-switcher" id="themeSwitcher">
+                    <button type="button" class="theme-menu-toggle" id="themeMenuToggle" aria-label="Switch theme" title="Switch theme" aria-expanded="false" aria-controls="themeDropdown" aria-haspopup="true">
+                        <span></span><span></span><span></span>
+                    </button>
+                    <div class="theme-dropdown" id="themeDropdown" role="menu" aria-labelledby="themeMenuToggle">
+                        <span class="theme-dropdown__label">Choose Theme</span>
+                    <a href="index.html" class="theme-option" role="menuitem">
+                        <span class="theme-swatch theme-swatch--heritage" aria-hidden="true"></span>
+                        <span class="theme-option__text"><b>Heritage Light</b><small>Warm archival cream</small></span>
+                    </a>
+                    <a href="obsidian.html" class="theme-option active" role="menuitem" aria-current="page">
+                        <span class="theme-swatch theme-swatch--obsidian" aria-hidden="true"></span>
+                        <span class="theme-option__text"><b>Obsidian Dark</b><small>Warm charcoal + gold particles</small></span>
+                        <span class="theme-option__flag">Active</span>
+                    </a>
+                    <a href="classic.html" class="theme-option" role="menuitem">
+                        <span class="theme-swatch theme-swatch--classic" aria-hidden="true"></span>
+                        <span class="theme-option__text"><b>Classic</b><small>Original luminous design</small></span>
+                    </a>
+                    </div>
+                </div>
+
+                <div class="menu-toggle" id="menuToggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Hero Section with 3D Carousel -->
+    <section class="hero" id="home">
+        <!-- Centered hero brand: logo + variable-font title, revealed from the middle -->
+        <div class="hero-brand" id="heroBrand">
+            <div class="hero-brand__glow" id="heroBrandGlow">
+                <img src="images/logo.png" alt="" class="hero-brand__logo" id="heroBrandLogo" width="480" height="386">
+                <h1 class="hero-brand__title" aria-label="Kaushalya Darshini">
+                    <span class="hb-word hb-word--kaushalya" data-text="KAUSHALYA" aria-hidden="true"></span>
+                    <span class="hb-word hb-word--darshini" data-text="DARSHINI" aria-hidden="true"></span>
+                </h1>
+            </div>
+        </div>
+
+        <div class="carousel-container">
+            <div class="carousel" id="carousel">
+                <!-- Carousel items will be generated by JavaScript -->
+            </div>
+            
+            <div class="carousel-controls">
+                <button class="carousel-btn" id="prevBtn">‹</button>
+                <button class="carousel-btn" id="nextBtn">›</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- Classes Gallery Section -->
+    <section class="classes-section" id="classes">
+        <div class="section-header">
+            <h2 class="section-title">Classes</h2>
+            <p class="section-subtitle">Explore the image gallery for each class</p>
+        </div>
+        
+        <div class="classes-container">
+            <div class="class-picker" id="classPicker">
+                <!-- Class tabs will be generated by JavaScript -->
+            </div>
+            
+            <h3 class="gallery-caption" id="galleryCaption">CLASS 10</h3>
+            
+            <div class="gallery-grid" id="galleryGrid">
+                <!-- Gallery items will be generated by JavaScript -->
+            </div>
+        </div>
+    </section>
+
+    <!-- About / Credits Section -->
+    <section class="philosophy-section" id="about">
+        <div class="philosophy-container">
+            <div class="prism-line"></div>
+            
+            <h2 class="philosophy-headline">
+                Credits
+            </h2>
+            
+            <div class="credits-grid">
+                <div class="credit-card primary">
+                    
+                    <span class="credit-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/><path d="M13.5 5l-3 14"/></svg>
+                    </span>
+                    <h3 class="credit-label">Website Developer</h3>
+                    <p class="credit-name">Yeluri Sri Mokshith Sai</p>
+                </div>
+                
+                <div class="credit-card secondary">
+                    
+                    <span class="credit-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                    </span>
+                    <h3 class="credit-label">Photography &amp; Image Credits</h3>
+                    <p class="credit-name">Yuvraj Singh</p>
+                </div>
+            </div>
+            
+            <div class="philosophy-particles" id="particles">
+                <!-- Particles will be generated by JavaScript -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-bottom">
+            <div class="footer-brand-inline">
+                <img src="images/logo.png" alt="KAUSHALYA DARSHINI" class="footer-logo-img">
+                <span class="logo-text">
+                    <span class="prism">KAUSHALYA</span>
+                    <span class="flux">DARSHINI</span>
+                </span>
+            </div>
+            <div class="copyright">
+                © 2026 KAUSHALYA DARSHINI. All rights reserved.
+            </div>
+        </div>
+    </footer>
+<script src="scripts.js"></script>
+</body>
+</html>

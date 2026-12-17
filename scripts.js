@@ -189,7 +189,6 @@
             openImageViewer(viewerItems, index, { source: 'featured' });
         }
         const carousel = document.getElementById('carousel');
-        const indicatorsContainer = document.getElementById('indicators');
 
         function createCarouselItem(data, index) {
             const item = document.createElement('div');
@@ -243,14 +242,6 @@
             portfolioData.forEach((data, index) => {
                 const item = createCarouselItem(data, index);
                 carousel.appendChild(item);
-                
-                // Create indicator
-                const indicator = document.createElement('div');
-                indicator.className = 'indicator';
-                if (index === 0) indicator.classList.add('active');
-                indicator.dataset.index = index;
-                indicator.addEventListener('click', () => goToSlide(index));
-                indicatorsContainer.appendChild(indicator);
             });
             
             updateCarousel();
@@ -258,7 +249,6 @@
 
         function updateCarousel() {
             const items = document.querySelectorAll('.carousel-item');
-            const indicators = document.querySelectorAll('.indicator');
             const totalItems = items.length;
             const isMobile = window.innerWidth <= 768;
             const isTablet = window.innerWidth <= 1024;
@@ -342,11 +332,6 @@
                     item.style.opacity = '0';
                     item.style.zIndex = '1';
                 }
-            });
-            
-            // Update indicators
-            indicators.forEach((indicator, index) => {
-                indicator.classList.toggle('active', index === currentIndex);
             });
         }
 
@@ -1010,9 +995,14 @@
 
         // Hero parallax: a desktop flourish only. On phones it repaints the
         // 3D carousel on every scrolled frame, so narrow / touch screens keep
-        // the carousel still.
+        // the carousel still. The parallax shift is capped so the container
+        // (cards + previous/next controls) never slides under the Classes
+        // section: 44px still fits inside the hero's reserved bottom padding
+        // with a clear gap above Classes on every desktop/tablet viewport.
         const parallaxEl = document.querySelector('.hero .carousel-container');
         const parallaxOffQuery = window.matchMedia('(max-width: 768px), (hover: none) and (pointer: coarse)');
+        const PARALLAX_FACTOR = 0.5;
+        const PARALLAX_MAX = 44;
 
         function applyHeroParallax() {
             if (!parallaxEl) return;
@@ -1021,7 +1011,8 @@
                 return;
             }
             const scrolled = window.pageYOffset || 0;
-            parallaxEl.style.transform = `translateY(${scrolled * 0.5}px)`;
+            const shift = Math.min(scrolled * PARALLAX_FACTOR, PARALLAX_MAX);
+            parallaxEl.style.transform = shift > 0 ? `translateY(${shift}px)` : '';
         }
 
         // One rAF-throttled scroll handler drives the header state, the active
@@ -2145,8 +2136,8 @@
 
             navBrand.addEventListener('click', (event) => {
                 const page = (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
-                const onHomePage = page === '' || page === 'index.html';
-                if (!onHomePage) return; // subpage: let index.html#home load normally
+                const onHomePage = page === '' || page === 'index.html' || page === 'obsidian.html' || page === 'classic.html';
+                if (!onHomePage) return; // subpage: let the brand link load the home page normally
 
                 event.preventDefault();
                 if (document.getElementById('navMenu')?.classList.contains('active')) {
@@ -2658,4 +2649,185 @@
             window.scrollToSection = kdNavigateToSection;
 
             bootHistory();
+        })();
+
+        /* ========== Theme switcher dropdown (desktop) ==========
+           Mobile uses the Themes links inside the existing nav drawer.
+           The links are ordinary page links, so each theme is fully isolated. */
+        (function initThemeSwitcher() {
+            const switcher = document.getElementById('themeSwitcher');
+            const toggle = document.getElementById('themeMenuToggle');
+            if (!switcher || !toggle) return;
+
+            function setOpen(open) {
+                switcher.classList.toggle('open', open);
+                toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            toggle.addEventListener('click', (event) => {
+                event.stopPropagation();
+                setOpen(!switcher.classList.contains('open'));
+            });
+
+            document.addEventListener('click', (event) => {
+                if (switcher.classList.contains('open') && !switcher.contains(event.target)) {
+                    setOpen(false);
+                }
+            });
+
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && switcher.classList.contains('open')) {
+                    setOpen(false);
+                    toggle.focus();
+                }
+            });
+
+            // Close the dropdown before the header switches to the mobile layout.
+            window.addEventListener('resize', () => {
+                if (window.innerWidth <= 768) setOpen(false);
+            });
+        })();
+
+        /* ========== Obsidian Dark : lightweight canvas particles ==========
+           Only runs on obsidian.html (canvas #obsidianParticles). Tiny white and
+           gold particles drift slowly behind the content and are nudged gently
+           away from the pointer / finger. Canvas never receives pointer events. */
+        (function initObsidianParticles() {
+            const canvas = document.getElementById('obsidianParticles');
+            if (!canvas || !canvas.getContext) return;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const pointer = { x: -9999, y: -9999, active: false };
+            let width = 0;
+            let height = 0;
+            let particles = [];
+            let rafId = 0;
+
+            function makeParticle() {
+                const gold = Math.random() < 0.42;
+                return {
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    r: 0.7 + Math.random() * 1.1,
+                    vx: (Math.random() - 0.5) * 0.16,
+                    vy: (Math.random() - 0.5) * 0.16 - 0.025,
+                    alpha: 0.18 + Math.random() * 0.32,
+                    phase: Math.random() * Math.PI * 2,
+                    color: gold ? '212, 175, 55' : '255, 255, 255'
+                };
+            }
+
+            function particleCount() {
+                return Math.round(Math.min(64, Math.max(26, (width * height) / 18000)));
+            }
+
+            function seed() {
+                const target = particleCount();
+                const kept = particles.slice(0, target).map(p => {
+                    p.x = Math.min(Math.max(p.x, 0), width);
+                    p.y = Math.min(Math.max(p.y, 0), height);
+                    return p;
+                });
+                while (kept.length < target) kept.push(makeParticle());
+                particles = kept;
+            }
+
+            function resize() {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.round(width * dpr);
+                canvas.height = Math.round(height * dpr);
+                canvas.style.width = width + 'px';
+                canvas.style.height = height + 'px';
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                seed();
+                if (reduceMotion) draw(0);
+            }
+
+            function draw(time) {
+                ctx.clearRect(0, 0, width, height);
+                const radius = 150;
+                for (let i = 0; i < particles.length; i++) {
+                    const p = particles[i];
+                    if (!reduceMotion) {
+                        // Slow drift.
+                        p.x += p.vx;
+                        p.y += p.vy;
+
+                        // Gentle reaction to mouse / touch movement.
+                        if (pointer.active) {
+                            const dx = p.x - pointer.x;
+                            const dy = p.y - pointer.y;
+                            const dist2 = dx * dx + dy * dy;
+                            if (dist2 > 0.01 && dist2 < radius * radius) {
+                                const dist = Math.sqrt(dist2);
+                                const push = (1 - dist / radius) * 0.55;
+                                p.x += (dx / dist) * push;
+                                p.y += (dy / dist) * push;
+                            }
+                        }
+
+                        // Wrap softly around the viewport edges.
+                        if (p.x < -8) p.x = width + 8;
+                        else if (p.x > width + 8) p.x = -8;
+                        if (p.y < -8) p.y = height + 8;
+                        else if (p.y > height + 8) p.y = -8;
+                    }
+
+                    const twinkle = reduceMotion ? 1 : 0.72 + 0.28 * Math.sin(time * 0.0012 + p.phase);
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(' + p.color + ', ' + (p.alpha * twinkle).toFixed(3) + ')';
+                    ctx.fill();
+                }
+            }
+
+            function loop(time) {
+                draw(time || 0);
+                rafId = window.requestAnimationFrame(loop);
+            }
+
+            function start() {
+                if (rafId || reduceMotion) return;
+                rafId = window.requestAnimationFrame(loop);
+            }
+
+            function stop() {
+                if (!rafId) return;
+                window.cancelAnimationFrame(rafId);
+                rafId = 0;
+            }
+
+            resize();
+            window.addEventListener('resize', resize, { passive: true });
+
+            if (!reduceMotion) {
+                start();
+
+                window.addEventListener('pointermove', (event) => {
+                    pointer.x = event.clientX;
+                    pointer.y = event.clientY;
+                    pointer.active = true;
+                }, { passive: true });
+
+                window.addEventListener('touchmove', (event) => {
+                    const touch = event.touches && event.touches[0];
+                    if (!touch) return;
+                    pointer.x = touch.clientX;
+                    pointer.y = touch.clientY;
+                    pointer.active = true;
+                }, { passive: true });
+
+                window.addEventListener('touchend', () => { pointer.active = false; }, { passive: true });
+                window.addEventListener('touchcancel', () => { pointer.active = false; }, { passive: true });
+                document.addEventListener('mouseleave', () => { pointer.active = false; });
+
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) stop();
+                    else start();
+                });
+            }
         })();

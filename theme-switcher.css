@@ -1,0 +1,372 @@
+/* ============================================================
+   THEME SWITCHER (shared by index.html / obsidian.html / classic.html)
+   Desktop: three-line button at the far right opens the theme dropdown.
+   Mobile: the same three themes live inside the existing nav drawer.
+   Colours come from --sw-* tokens, overridden per theme stylesheet.
+   ============================================================ */
+:root {
+	--sw-surface: rgba(18, 18, 18, 0.98);
+	--sw-border: rgba(255, 255, 255, 0.14);
+	--sw-text: #ffffff;
+	--sw-muted: #b0b0b0;
+	--sw-hover: rgba(255, 255, 255, 0.06);
+	--sw-active-border: #00ffff;
+	--sw-active-bg: rgba(0, 255, 255, 0.1);
+	--sw-active-text: #00ffff;
+	--sw-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+	--sw-divider: rgba(255, 255, 255, 0.1);
+}
+
+html[data-theme="light"] {
+	--sw-surface: rgba(255, 252, 245, 0.98);
+	--sw-border: #d5ccbd;
+	--sw-text: #263238;
+	--sw-muted: #54606a;
+	--sw-hover: rgba(38, 50, 56, 0.06);
+	--sw-active-border: #0e8f7e;
+	--sw-active-bg: rgba(14, 143, 126, 0.1);
+	--sw-active-text: #06787c;
+	--sw-shadow: 0 18px 40px rgba(74, 66, 52, 0.16);
+	--sw-divider: #d5ccbd;
+}
+
+.nav-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 40px;
+}
+
+.theme-switcher {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+}
+
+.theme-menu-toggle {
+	appearance: none;
+	-webkit-appearance: none;
+	width: 40px;
+	height: 40px;
+	padding: 0;
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	border: 1px solid var(--sw-border);
+	border-radius: 50%;
+	background: transparent;
+	color: var(--sw-text);
+	cursor: pointer;
+	transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.theme-menu-toggle span {
+	display: block;
+	width: 16px;
+	height: 2px;
+	border-radius: 2px;
+	background: currentColor;
+	transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.theme-menu-toggle:hover {
+	border-color: var(--sw-active-border);
+	background: var(--sw-active-bg);
+	box-shadow: 0 0 0 3px var(--sw-active-bg);
+}
+
+.theme-menu-toggle:active {
+	transform: scale(0.95);
+}
+
+.theme-menu-toggle:focus-visible {
+	outline: 2px solid var(--sw-active-border);
+	outline-offset: 3px;
+}
+
+.theme-switcher.open .theme-menu-toggle span:nth-child(1) {
+	transform: translateY(6px) rotate(45deg);
+}
+
+.theme-switcher.open .theme-menu-toggle span:nth-child(2) {
+	opacity: 0;
+	transform: scaleX(0.3);
+}
+
+.theme-switcher.open .theme-menu-toggle span:nth-child(3) {
+	transform: translateY(-6px) rotate(-45deg);
+}
+
+.theme-dropdown {
+	position: absolute;
+	top: calc(100% + 14px);
+	right: 0;
+	width: 290px;
+	padding: 10px;
+	border: 1px solid var(--sw-border);
+	border-radius: 14px;
+	background: var(--sw-surface);
+	box-shadow: var(--sw-shadow);
+	-webkit-backdrop-filter: blur(18px);
+	backdrop-filter: blur(18px);
+	opacity: 0;
+	visibility: hidden;
+	transform: translateY(-8px) scale(0.97);
+	transform-origin: top right;
+	transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s;
+	z-index: 1200;
+}
+
+.theme-switcher.open .theme-dropdown {
+	opacity: 1;
+	visibility: visible;
+	transform: translateY(0) scale(1);
+}
+
+.theme-dropdown__label {
+	display: block;
+	padding: 6px 10px 8px;
+	color: var(--sw-muted);
+	font-size: 10px;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	line-height: 1;
+}
+
+.theme-option {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px;
+	border: 1px solid transparent;
+	border-radius: 10px;
+	color: var(--sw-text);
+	text-decoration: none;
+	background: transparent;
+	transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.theme-option + .theme-option {
+	margin-top: 2px;
+}
+
+.theme-option:hover {
+	background: var(--sw-hover);
+}
+
+.theme-option:focus-visible {
+	outline: 2px solid var(--sw-active-border);
+	outline-offset: 1px;
+}
+
+.theme-option.active {
+	border-color: var(--sw-active-border);
+	background: var(--sw-active-bg);
+}
+
+.theme-option__text {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+	line-height: 1.15;
+}
+
+.theme-option__text b {
+	color: inherit;
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: none;
+}
+
+.theme-option.active .theme-option__text b {
+	color: var(--sw-active-text);
+}
+
+.theme-option__text small {
+	color: var(--sw-muted);
+	font-family: inherit;
+	font-size: 10px;
+	font-weight: 400;
+	letter-spacing: 0.01em;
+	text-transform: none;
+	white-space: nowrap;
+}
+
+.theme-option__flag {
+	margin-left: auto;
+	padding: 3px 6px;
+	border: 1px solid var(--sw-active-border);
+	border-radius: 999px;
+	color: var(--sw-active-text);
+	font-size: 8px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.theme-swatch {
+	position: relative;
+	width: 28px;
+	height: 28px;
+	flex: none;
+	border-radius: 50%;
+	border: 1px solid var(--sw-border);
+	overflow: hidden;
+}
+
+.theme-swatch::after {
+	content: '';
+	position: absolute;
+	left: 50%;
+	top: 50%;
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+}
+
+.theme-swatch--heritage {
+	background: #f6f3ec;
+	border-color: #ddd6c7;
+}
+
+.theme-swatch--heritage::after {
+	background: #1b4332;
+}
+
+.theme-swatch--obsidian {
+	background: #141513;
+	border-color: #8c7335;
+}
+
+.theme-swatch--obsidian::after {
+	background: #d4af37;
+}
+
+.theme-swatch--classic {
+	background: linear-gradient(135deg, #0a0a0a, #1a1a1a);
+	border-color: #3a3a3a;
+}
+
+.theme-swatch--classic::after {
+	background: linear-gradient(135deg, #00ffff, #9945ff);
+}
+
+/* Mobile "Themes" section inside the existing nav drawer */
+.mobile-themes {
+	display: none;
+}
+
+@media (max-width: 768px) {
+	.nav-actions {
+		gap: 0;
+		min-height: 0;
+	}
+
+	.theme-switcher {
+		display: none;
+	}
+
+	.nav-menu li.mobile-themes {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 6px;
+		width: 100%;
+		margin: 16px 0 0;
+		padding: 18px 22px 4px;
+		border-top: 1px solid var(--sw-divider);
+	}
+
+	.mobile-themes__label {
+		display: block;
+		margin-bottom: 4px;
+		color: var(--sw-muted);
+		font-size: 11px;
+		font-weight: 500;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+	}
+
+	/* The normal nav links draw a sliding underline on ::before; theme links
+	   already have their own pill highlight, so suppress that extra line. */
+	.nav-menu .mobile-themes .theme-link::before {
+		content: none !important;
+		display: none !important;
+	}
+
+	.nav-menu .mobile-themes .theme-link {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
+		width: 100%;
+		max-width: 290px;
+		padding: 10px 16px;
+		border: 1px solid transparent;
+		border-radius: 10px;
+		background: transparent;
+		color: var(--sw-text);
+		font-family: inherit;
+		font-size: 13px;
+		font-weight: 500;
+		letter-spacing: 0.06em;
+		text-transform: none;
+		text-decoration: none;
+		transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+	}
+
+	.nav-menu .mobile-themes .theme-link .theme-swatch {
+		width: 20px;
+		height: 20px;
+	}
+
+	.nav-menu .mobile-themes .theme-link .theme-swatch::after {
+		width: 7px;
+		height: 7px;
+	}
+
+	.nav-menu .mobile-themes .theme-link:hover,
+	.nav-menu .mobile-themes .theme-link:focus-visible {
+		background: var(--sw-hover);
+		outline: none;
+	}
+
+	.nav-menu .mobile-themes .theme-link:focus-visible {
+		border-color: var(--sw-active-border);
+	}
+
+	.nav-menu .mobile-themes .theme-link.active {
+		border-color: var(--sw-active-border);
+		background: var(--sw-active-bg);
+		color: var(--sw-active-text);
+	}
+
+	.nav-menu .mobile-themes .theme-link.active::after {
+		content: 'Active';
+		margin-left: 2px;
+		padding: 3px 6px;
+		border: 1px solid var(--sw-active-border);
+		border-radius: 999px;
+		font-size: 8px;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		line-height: 1;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.theme-dropdown,
+	.theme-menu-toggle,
+	.theme-menu-toggle span,
+	.theme-option {
+		transition: none;
+	}
+}

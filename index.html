@@ -1,25 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="heritage">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#F6F3EC">
     <title>KAUSHALYA DARSHINI</title>
-    <script>
-        (function () {
-            try {
-                if (localStorage.getItem('kd-theme') === 'light') {
-                    document.documentElement.setAttribute('data-theme', 'light');
-                    document.documentElement.style.backgroundColor = '#F4F0E6';
-                } else {
-                    document.documentElement.style.backgroundColor = '#0A0A0A';
-                }
-            } catch (err) { /* storage unavailable - keep dark default */ }
-        })();
-    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400..900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Lora:wght@400..700&family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="theme-switcher.css">
+    <link rel="stylesheet" href="style-heritage.css">
 </head>
 <body>
     <!-- Loading Screen -->
@@ -46,27 +36,46 @@
                 </span>
             </a>
 
-            <ul class="nav-menu" id="navMenu">
-                <li><a href="#home" class="nav-link active">Home</a></li>
-                <li><a href="#classes" class="nav-link">Classes</a></li>
-                <li><a href="#about" class="nav-link">About</a></li>
-                <li class="theme-toggle-item">
-                    <button type="button" class="theme-toggle" id="themeToggle" aria-label="Switch to light mode" title="Switch to light mode">
-                        <svg class="theme-icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="4"/>
-                            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-                        </svg>
-                        <svg class="theme-icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-                        </svg>
+            <div class="nav-actions">
+                <ul class="nav-menu" id="navMenu">
+                    <li><a href="#home" class="nav-link active">Home</a></li>
+                    <li><a href="#classes" class="nav-link">Classes</a></li>
+                    <li><a href="#about" class="nav-link">About</a></li>
+                    <li class="mobile-themes" aria-label="Themes">
+                        <span class="mobile-themes__label">Themes</span>
+                    <a href="index.html" class="theme-link active" aria-current="page"><span class="theme-swatch theme-swatch--heritage" aria-hidden="true"></span>Heritage Light</a>
+                    <a href="obsidian.html" class="theme-link"><span class="theme-swatch theme-swatch--obsidian" aria-hidden="true"></span>Obsidian Dark</a>
+                    <a href="classic.html" class="theme-link"><span class="theme-swatch theme-swatch--classic" aria-hidden="true"></span>Classic</a>
+                    </li>
+                </ul>
+
+                <div class="theme-switcher" id="themeSwitcher">
+                    <button type="button" class="theme-menu-toggle" id="themeMenuToggle" aria-label="Switch theme" title="Switch theme" aria-expanded="false" aria-controls="themeDropdown" aria-haspopup="true">
+                        <span></span><span></span><span></span>
                     </button>
-                </li>
-            </ul>
-            
-            <div class="menu-toggle" id="menuToggle">
-                <span></span>
-                <span></span>
-                <span></span>
+                    <div class="theme-dropdown" id="themeDropdown" role="menu" aria-labelledby="themeMenuToggle">
+                        <span class="theme-dropdown__label">Choose Theme</span>
+                    <a href="index.html" class="theme-option active" role="menuitem" aria-current="page">
+                        <span class="theme-swatch theme-swatch--heritage" aria-hidden="true"></span>
+                        <span class="theme-option__text"><b>Heritage Light</b><small>Warm archival cream</small></span>
+                        <span class="theme-option__flag">Active</span>
+                    </a>
+                    <a href="obsidian.html" class="theme-option" role="menuitem">
+                        <span class="theme-swatch theme-swatch--obsidian" aria-hidden="true"></span>
+                        <span class="theme-option__text"><b>Obsidian Dark</b><small>Warm charcoal + gold particles</small></span>
+                    </a>
+                    <a href="classic.html" class="theme-option" role="menuitem">
+                        <span class="theme-swatch theme-swatch--classic" aria-hidden="true"></span>
+                        <span class="theme-option__text"><b>Classic</b><small>Original luminous design</small></span>
+                    </a>
+                    </div>
+                </div>
+
+                <div class="menu-toggle" id="menuToggle">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
             </div>
         </nav>
     </header>
@@ -92,10 +101,6 @@
             <div class="carousel-controls">
                 <button class="carousel-btn" id="prevBtn">‹</button>
                 <button class="carousel-btn" id="nextBtn">›</button>
-            </div>
-            
-            <div class="carousel-indicators" id="indicators">
-                <!-- Indicators will be generated by JavaScript -->
             </div>
         </div>
     </section>
@@ -131,11 +136,19 @@
             
             <div class="credits-grid">
                 <div class="credit-card primary">
+                    
+                    <span class="credit-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 8l-4 4 4 4"/><path d="M16 8l4 4-4 4"/><path d="M13.5 5l-3 14"/></svg>
+                    </span>
                     <h3 class="credit-label">Website Developer</h3>
                     <p class="credit-name">Yeluri Sri Mokshith Sai</p>
                 </div>
                 
                 <div class="credit-card secondary">
+                    
+                    <span class="credit-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                    </span>
                     <h3 class="credit-label">Photography &amp; Image Credits</h3>
                     <p class="credit-name">Yuvraj Singh</p>
                 </div>
