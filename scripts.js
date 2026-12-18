@@ -1916,36 +1916,44 @@
             }
         })();
 
-        /* ========== Hero brand reveal (logo + KAUSHALYA DARSHINI) ==========
-           Splits the title into letters, staggers them from the middle of the
-           wordmark outward (Math.abs(index - middleIndex)), and starts the
-           whole bloom once the Orbitron variable font is ready and the site
-           loader has begun to fade. */
+        /* ========== Hero brand reveal (school subtitle + logo + KAUSHALYA DARSHINI) ==========
+           Splits the wordmark into letters, staggers them from the middle of
+           the text outward (Math.abs(index - middleIndex)), and starts the
+           whole bloom once the variable fonts are ready and the site loader
+           has begun to fade. The school subtitle uses the exact same .hb-char
+           spans/keyframes and the same centre-outward envelope (its middle
+           letters lead, its outer letters share the logo/title edge delay). */
         (function initHeroBrandReveal() {
             const brand = document.getElementById('heroBrand');
             if (!brand) return;
             const glow = document.getElementById('heroBrandGlow');
             const logo = document.getElementById('heroBrandLogo');
-            const words = Array.from(brand.querySelectorAll('.hb-word'));
+            const words = Array.from(brand.querySelectorAll('.hero-brand__title .hb-word'));
+            const subtitleWords = Array.from(brand.querySelectorAll('.hero-brand__subtitle .hb-word'));
             if (!glow || !logo || !words.length) return;
 
             // Hide the resting frame immediately so nothing flashes behind the loader.
             if (!REDUCED_MOTION) brand.classList.add('is-armed');
 
             // 1. Split each word into individual character spans.
-            const letters = [];
-            words.forEach((wordEl) => {
-                const text = wordEl.dataset.text || wordEl.textContent.trim();
-                wordEl.textContent = '';
-                Array.from(text).forEach((ch) => {
-                    if (ch === ' ') return;
-                    const span = document.createElement('span');
-                    span.className = 'hb-char';
-                    span.textContent = ch;
-                    wordEl.appendChild(span);
-                    letters.push(span);
+            function splitWords(list, target) {
+                list.forEach((wordEl) => {
+                    const text = wordEl.dataset.text || wordEl.textContent.trim();
+                    wordEl.textContent = '';
+                    Array.from(text).forEach((ch) => {
+                        if (ch === ' ') return;
+                        const span = document.createElement('span');
+                        span.className = 'hb-char';
+                        span.textContent = ch;
+                        wordEl.appendChild(span);
+                        target.push(span);
+                    });
                 });
-            });
+            }
+            const letters = [];
+            const subtitleLetters = [];
+            splitWords(words, letters);
+            splitWords(subtitleWords, subtitleLetters);
             if (!letters.length) return;
 
             // 2. Timing knobs live in the :root block at the top of style.css.
@@ -1973,6 +1981,23 @@
             brand.style.setProperty('--hb-logo-delay', edgeDelay + 'ms');
             brand.style.setProperty('--hb-mask-duration', maskDuration + 'ms');
             brand.style.setProperty('--hero-logo-duration', logoDuration + 'ms');
+
+            // 3b. School subtitle: same centre-outward logic, mapped onto the
+            //     existing edgeDelay envelope so its centre starts with the main
+            //     wordmark and its outer letters (and total reveal time) match
+            //     the title/logo edges exactly.
+            if (subtitleLetters.length) {
+                const subMiddle = (subtitleLetters.length - 1) / 2;
+                let subMaxSteps = 0;
+                subtitleLetters.forEach((span, index) => {
+                    subMaxSteps = Math.max(subMaxSteps, Math.abs(index - subMiddle));
+                });
+                subtitleLetters.forEach((span, index) => {
+                    const steps = Math.abs(index - subMiddle);
+                    const delay = subMaxSteps > 0 ? Math.round((steps / subMaxSteps) * edgeDelay) : 0;
+                    span.style.setProperty('--hb-delay', delay + 'ms');
+                });
+            }
 
             // 4. Play.
             let autoStarted = false;

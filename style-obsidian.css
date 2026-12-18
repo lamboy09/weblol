@@ -2182,7 +2182,7 @@ body.viewer-open {
 	gap: clamp(8px, 0.9vw, 12px);
 	position: relative;
 	flex: none;
-	padding: 4px 2px;
+	padding: 0 2px;
 	margin-left: -2px;
 	text-decoration: none;
 	white-space: nowrap;
@@ -2203,9 +2203,9 @@ body.viewer-open {
 .nav-brand__logo {
 	display: block;
 	flex: none;
-	width: clamp(30px, 2.6vw, 38px);
+	width: clamp(44px, 4vw, 58px);
 	height: auto;
-	aspect-ratio: 480 / 386;
+	aspect-ratio: 1 / 1;
 	object-fit: contain;
 	filter:
 		drop-shadow(0 0 calc(7px * var(--hero-glow-intensity)) rgba(var(--hero-glow-rgb), calc(0.45 * var(--hero-glow-intensity))))
@@ -2548,7 +2548,7 @@ body.viewer-open {
 	}
 
 	.nav-brand__logo {
-		width: 32px;
+		width: 50px;
 	}
 
 	.nav-brand__text {
@@ -2571,7 +2571,7 @@ body.viewer-open {
 	}
 
 	.nav-brand__logo {
-		width: 28px;
+		width: 42px;
 	}
 
 	.nav-brand__text {
@@ -3402,4 +3402,88 @@ body::after {
 		padding-top: 0;
 		height: 288px;
 	}
+}
+
+/* ============================================================
+   HERO BRAND — SCHOOL SUBTITLE ("Matrusri DAV Public School")
+   Sits directly above KAUSHALYA DARSHINI inside the same lockup.
+   Reuses the existing .hb-char spans, hb-char keyframes and unified
+   centre-outward mask bloom; only typography/colour change per theme.
+   ============================================================ */
+.hero-brand__text {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: clamp(7px, 0.8vw, 12px);
+	min-width: 0;
+}
+
+.hero-brand__subtitle {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: baseline;
+	justify-content: center;
+	gap: var(--hb-subtitle-word-gap, 0.46em);
+	margin: 0;
+	padding: 0;
+	white-space: nowrap;
+	font-family: var(--hb-subtitle-font, 'Orbitron', 'Rajdhani', sans-serif);
+	font-size: var(--hb-subtitle-size, clamp(1.4rem, 2.2vw, 2rem));
+	font-weight: var(--hb-subtitle-weight, 500);
+	line-height: 1.25;
+	letter-spacing: var(--hb-subtitle-tracking, 0.22em);
+	text-transform: uppercase;
+	color: var(--hb-subtitle-color, var(--accent-cyan));
+	text-align: center;
+	min-height: 1.25em;
+}
+
+.hero-brand__subtitle .hb-word {
+	display: inline-flex;
+	align-items: baseline;
+	white-space: nowrap;
+}
+
+.hb-word--subtitle .hb-char {
+	--hb-rest-weight: var(--hb-subtitle-weight, 500);
+	color: var(--hb-subtitle-color, var(--accent-cyan));
+}
+
+@media (max-width: 860px) {
+	.hero-brand__text {
+		gap: clamp(5px, 1.3vw, 9px);
+	}
+}
+
+@media (max-width: 768px) {
+	.hero-brand__subtitle {
+		font-size: var(--hb-subtitle-mobile-size, clamp(0.72rem, 3.5vw, 0.92rem));
+		letter-spacing: var(--hb-subtitle-mobile-tracking, 0.15em);
+		gap: var(--hb-subtitle-mobile-gap, 0.36em);
+	}
+}
+
+/* Obsidian Dark subtitle variables (existing warm gold accent + Plus Jakarta Sans) */
+.hero-brand {
+	--hb-subtitle-font: 'Plus Jakarta Sans', system-ui, sans-serif;
+	--hb-subtitle-color: var(--kd-accent, #D4AF37);
+	--hb-subtitle-weight: 600;
+	--hb-subtitle-tracking: 0.2em;
+	--hb-subtitle-word-gap: 0.5em;
+	--hb-subtitle-size: clamp(1.4rem, 2.2vw, 2rem);
+	--hb-subtitle-mobile-size: clamp(0.72rem, 3.5vw, 0.92rem);
+	--hb-subtitle-mobile-tracking: 0.14em;
+	--hb-subtitle-mobile-gap: 0.4em;
+}
+
+/* ============================================================
+   NAVBAR LOGO ASSET — Obsidian Dark uses the white "New logo white.png"
+   ============================================================ */
+.nav-brand__logo--for-light {
+	display: none;
+}
+
+.nav-brand__logo--for-dark {
+	display: block;
 }
